@@ -82,6 +82,19 @@ public partial class SettingsWindow : Window
         DockCombo.ItemsSource = DockCornerOptions.All.Select(o => o.Label).ToArray();
         DockCombo.SelectedIndex = (int)_settings.DockCorner;
 
+        // GPU adapter (auto = discrete GPU first, else integrated)
+        var gpuChoices = new List<AdapterOption> { new("Auto (Discrete first)", "") };
+        foreach (var g in SystemMonitor.EnumerateGpus())
+        {
+            string tag = g.IsDiscrete ? "Discrete" : "Integrated";
+            gpuChoices.Add(new AdapterOption($"{g.Name} ({tag})", g.LuidKey));
+        }
+        GpuAdapterCombo.ItemsSource = gpuChoices;
+        GpuAdapterCombo.DisplayMemberPath = nameof(AdapterOption.Label);
+        GpuAdapterCombo.SelectedItem =
+            gpuChoices.FirstOrDefault(g => g.Id.Equals(_settings.GpuLuid, StringComparison.OrdinalIgnoreCase))
+            ?? gpuChoices[0];
+
         // GPU backend
         GpuBackendCombo.ItemsSource = GpuBackendOptions.All.Select(o => o.Label).ToArray();
         GpuBackendCombo.SelectedIndex = (int)_settings.GpuBackend;
@@ -89,6 +102,7 @@ public partial class SettingsWindow : Window
         // Ping host + toggles
         PingHostBox.Text = _settings.PingHost;
         CompactCheck.IsChecked = _settings.CompactLayout;
+        TitlePulseCheck.IsChecked = _settings.TitlePulse;
         PingCheck.IsChecked = _settings.ShowPing;
         UsageCheck.IsChecked = _settings.ShowUsage;
         GraphCheck.IsChecked = _settings.ShowGraph;
@@ -105,7 +119,9 @@ public partial class SettingsWindow : Window
         SysRamCheck.IsChecked = _settings.ShowRam;
         SysGpuCheck.IsChecked = _settings.ShowGpu;
         SysDiskCheck.IsChecked = _settings.ShowDisk;
-        SysGraphsCheck.IsChecked = _settings.ShowSystemGraphs;
+        CpuGraphCheck.IsChecked = _settings.ShowCpuGraph;
+        RamGraphCheck.IsChecked = _settings.ShowRamGraph;
+        GpuGraphCheck.IsChecked = _settings.ShowGpuGraph;
         SysSingleColumnCheck.IsChecked = _settings.SysSingleColumn;
         WeatherCheck.IsChecked = _settings.ShowWeather;
         WeatherFahrenheitCheck.IsChecked = _settings.WeatherFahrenheit;
@@ -114,6 +130,8 @@ public partial class SettingsWindow : Window
         EmbedCheck.IsChecked = _settings.DesktopEmbedded;
         ParticleCheck.IsChecked = _settings.TrafficParticles;
         GeigerCheck.IsChecked = _settings.GeigerMode;
+        GeigerVolumeSlider.Value = _settings.GeigerVolume;
+        GeigerVolumeValue.Text = $"{_settings.GeigerVolume * 100:0}%";
         OutageCheck.IsChecked = _settings.OutageLogging;
         PerAppCheck.IsChecked = _settings.PerAppStats;
 
@@ -134,10 +152,12 @@ public partial class SettingsWindow : Window
         ScaleCombo.SelectionChanged += OnScaleChanged;
         AdapterCombo.SelectionChanged += OnAdapterChanged;
         DockCombo.SelectionChanged += OnDockChanged;
+        GpuAdapterCombo.SelectionChanged += OnGpuAdapterChanged;
         GpuBackendCombo.SelectionChanged += OnGpuBackendChanged;
         PingHostBox.LostFocus += OnPingHostChanged;
 
         WireCheck(CompactCheck, v => _settings.CompactLayout = v);
+        WireCheck(TitlePulseCheck, v => _settings.TitlePulse = v);
         WireCheck(PingCheck, v => _settings.ShowPing = v);
         WireCheck(UsageCheck, v => _settings.ShowUsage = v);
         WireCheck(GraphCheck, v => _settings.ShowGraph = v);
@@ -152,7 +172,9 @@ public partial class SettingsWindow : Window
         WireCheck(SysRamCheck, v => _settings.ShowRam = v);
         WireCheck(SysGpuCheck, v => _settings.ShowGpu = v);
         WireCheck(SysDiskCheck, v => _settings.ShowDisk = v);
-        WireCheck(SysGraphsCheck, v => _settings.ShowSystemGraphs = v);
+        WireCheck(CpuGraphCheck, v => _settings.ShowCpuGraph = v);
+        WireCheck(RamGraphCheck, v => _settings.ShowRamGraph = v);
+        WireCheck(GpuGraphCheck, v => _settings.ShowGpuGraph = v);
         WireCheck(SysSingleColumnCheck, v => _settings.SysSingleColumn = v);
         WireCheck(WeatherCheck, v => _settings.ShowWeather = v);
         WireCheck(WeatherFahrenheitCheck, v => _settings.WeatherFahrenheit = v);
@@ -160,6 +182,7 @@ public partial class SettingsWindow : Window
         WireCheck(EmbedCheck, v => _settings.DesktopEmbedded = v);
         WireCheck(ParticleCheck, v => _settings.TrafficParticles = v);
         WireCheck(GeigerCheck, v => _settings.GeigerMode = v);
+        GeigerVolumeSlider.ValueChanged += OnGeigerVolumeChanged;
         WireCheck(OutageCheck, v => _settings.OutageLogging = v);
         WireCheck(PerAppCheck, v => _settings.PerAppStats = v);
 
@@ -170,6 +193,7 @@ public partial class SettingsWindow : Window
         ElevateButton.Visibility = AppTrafficMonitor.IsElevated
             ? Visibility.Collapsed : Visibility.Visible;
         ElevateButton.Click += (_, _) => ElevateRequested?.Invoke();
+        FeedbackButton.Click += (_, _) => OpenFeedbackUrl();
         CloseButton.Click += (_, _) => Close();
     }
 
@@ -253,6 +277,13 @@ public partial class SettingsWindow : Window
         Notify();
     }
 
+    private void OnGpuAdapterChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || GpuAdapterCombo.SelectedItem is not AdapterOption opt) return;
+        _settings.GpuLuid = opt.Id;
+        Notify();
+    }
+
     private void OnGpuBackendChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
@@ -274,6 +305,27 @@ public partial class SettingsWindow : Window
             _settings.PingHost = host;
             Notify();
         }
+    }
+
+    private void OnGeigerVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading) return;
+        _settings.GeigerVolume = Math.Round(GeigerVolumeSlider.Value, 2);
+        GeigerVolumeValue.Text = $"{_settings.GeigerVolume * 100:0}%";
+        Notify();
+    }
+
+    private static void OpenFeedbackUrl()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://github.com/uyarbekir-creator/Pulse/issues",
+                UseShellExecute = true
+            });
+        }
+        catch { }
     }
 
     private void OnStartupChanged(object sender, RoutedEventArgs e)

@@ -18,6 +18,9 @@ public class SystemMonitor : IDisposable
     /// <summary>CPU load 0-100 across all cores.</summary>
     public double CpuPercent { get; private set; }
 
+    /// <summary>CPU temperature in °C when exposed by ACPI Thermal Zone counters, else null.</summary>
+    public double? CpuTempC { get; private set; }
+
     public long RamUsedBytes { get; private set; }
     public long RamTotalBytes { get; private set; }
 
@@ -39,6 +42,24 @@ public class SystemMonitor : IDisposable
     public string TopGpuProcessName { get; private set; } = "";
     public double TopGpuProcessPercent { get; private set; }
 
+    /// <summary>Short display name of the active GPU (e.g. "RTX 5080").</summary>
+    public string ActiveGpuShortName { get; private set; } = "";
+
+    /// <summary>GPU temperature in °C (NVIDIA via nvidia-smi), else null.</summary>
+    public double? GpuTempC { get; private set; }
+
+    /// <summary>GPU VRAM used/total in bytes (NVIDIA via nvidia-smi), else 0.</summary>
+    public long GpuVramUsedBytes { get; private set; }
+    public long GpuVramTotalBytes { get; private set; }
+
+    public readonly record struct GpuAdapterInfo(
+        string LuidKey,
+        string Name,
+        string ShortName,
+        bool IsDiscrete,
+        uint VendorId,
+        ulong DedicatedVramBytes);
+
     public double DiskReadBytesPerSec { get; private set; }
     public double DiskWriteBytesPerSec { get; private set; }
 
@@ -48,6 +69,8 @@ public class SystemMonitor : IDisposable
     public IReadOnlyList<DriveSpace> DriveSpaces { get; private set; } = Array.Empty<DriveSpace>();
 
     private GpuBackend _backend = GpuBackend.Generic;
+    private string _selectedGpuLuid = "";
+    private GpuAdapterInfo? _activeGpu;
 
     /// <summary>GPU sampling method. Changing it re-probes availability.</summary>
     public GpuBackend Backend
@@ -63,10 +86,209 @@ public class SystemMonitor : IDisposable
         }
     }
 
+    /// <summary>
+    /// Target GPU LUID ("luid_0x..._0x..."). Empty = auto-select (discrete GPU
+    /// first, falling back to integrated GPU if no discrete GPU exists).
+    /// </summary>
+    public string SelectedGpuLuid
+    {
+        get => _selectedGpuLuid;
+        set
+        {
+            string next = value ?? "";
+            if (_selectedGpuLuid == next)
+                return;
+            _selectedGpuLuid = next;
+            ResolveActiveGpu();
+        }
+    }
+
+    public SystemMonitor()
+    {
+        ResolveActiveGpu();
+    }
+
+    private void ResolveActiveGpu()
+    {
+        var gpus = EnumerateGpus();
+        if (gpus.Count == 0)
+        {
+            _activeGpu = null;
+            ActiveGpuShortName = "";
+            return;
+        }
+
+        GpuAdapterInfo chosen = gpus[0]; // already sorted: discrete first, highest VRAM first
+        if (!string.IsNullOrEmpty(_selectedGpuLuid))
+        {
+            foreach (var g in gpus)
+            {
+                if (g.LuidKey.Equals(_selectedGpuLuid, StringComparison.OrdinalIgnoreCase))
+                {
+                    chosen = g;
+                    break;
+                }
+            }
+        }
+
+        _activeGpu = chosen;
+        ActiveGpuShortName = chosen.ShortName;
+    }
+
+    /// <summary>
+    /// Enumerates hardware GPUs via DXGI, sorted with discrete GPUs first
+    /// (highest dedicated VRAM first) and integrated GPUs after.
+    /// Software renderers (Microsoft Basic Render Driver) are excluded.
+    /// </summary>
+    public static IReadOnlyList<GpuAdapterInfo> EnumerateGpus()
+    {
+        var list = new List<GpuAdapterInfo>();
+        try
+        {
+            Guid factoryGuid = new("770aae78-f26f-4dba-a829-253c83d1b387"); // IDXGIFactory1
+            int hr = CreateDXGIFactory1(ref factoryGuid, out IntPtr factoryPtr);
+            if (hr != 0 || factoryPtr == IntPtr.Zero)
+                return list;
+
+            try
+            {
+                IntPtr vtable = Marshal.ReadIntPtr(factoryPtr);
+                // IDXGIFactory1::EnumAdapters1 is vtable slot 12
+                var enumAdapters1 = Marshal.GetDelegateForFunctionPointer<EnumAdapters1Delegate>(
+                    Marshal.ReadIntPtr(vtable, 12 * IntPtr.Size));
+
+                var seenLuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (uint idx = 0; ; idx++)
+                {
+                    int ehr = enumAdapters1(factoryPtr, idx, out IntPtr adapterPtr);
+                    if (ehr != 0 || adapterPtr == IntPtr.Zero)
+                        break;
+
+                    try
+                    {
+                        IntPtr aVtable = Marshal.ReadIntPtr(adapterPtr);
+                        // IDXGIAdapter1::GetDesc1 is vtable slot 10
+                        var getDesc1 = Marshal.GetDelegateForFunctionPointer<GetDesc1Delegate>(
+                            Marshal.ReadIntPtr(aVtable, 10 * IntPtr.Size));
+
+                        if (getDesc1(adapterPtr, out DXGI_ADAPTER_DESC1 desc) == 0)
+                        {
+                            const uint DXGI_ADAPTER_FLAG_SOFTWARE = 2;
+                            if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0)
+                                continue;
+
+                            string luidKey = $"luid_0x{desc.AdapterLuidHigh:X8}_0x{desc.AdapterLuidLow:X8}";
+                            if (!seenLuids.Add(luidKey))
+                                continue;
+
+                            string name = (desc.Description ?? "").Trim();
+                            ulong vram = desc.DedicatedVideoMemory.ToUInt64();
+                            // Discrete GPUs have dedicated VRAM (>= 1 GB) or NVIDIA vendor ID.
+                            bool isDiscrete = vram >= 1024UL * 1024 * 1024 || desc.VendorId == 0x10DE;
+                            list.Add(new GpuAdapterInfo(
+                                luidKey,
+                                name,
+                                ShortenGpuName(name, isDiscrete),
+                                isDiscrete,
+                                desc.VendorId,
+                                vram));
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.Release(adapterPtr);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.Release(factoryPtr);
+            }
+        }
+        catch
+        {
+            // DXGI unavailable — leave list empty and fall back to aggregate counters.
+        }
+
+        list.Sort((a, b) =>
+        {
+            int d = b.IsDiscrete.CompareTo(a.IsDiscrete);
+            return d != 0 ? d : b.DedicatedVramBytes.CompareTo(a.DedicatedVramBytes);
+        });
+        return list;
+    }
+
+    private static string ShortenGpuName(string fullName, bool isDiscrete)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+            return "";
+
+        string s = fullName
+            .Replace("(R)", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("(TM)", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
+
+        string[] prefixes =
+        {
+            "NVIDIA GeForce ", "NVIDIA ",
+            "AMD Radeon ", "AMD ",
+            "Intel Arc ", "Intel "
+        };
+        foreach (string p in prefixes)
+        {
+            if (s.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = s.Substring(p.Length).Trim();
+                if (rest.Length > 0)
+                {
+                    s = p.StartsWith("Intel Arc", StringComparison.OrdinalIgnoreCase)
+                        ? "Arc " + rest
+                        : rest;
+                }
+                break;
+            }
+        }
+
+        if (s.Equals("Graphics", StringComparison.OrdinalIgnoreCase))
+            return isDiscrete ? fullName : "iGPU";
+
+        if (s.EndsWith(" Graphics", StringComparison.OrdinalIgnoreCase) && s.Length > " Graphics".Length + 2)
+            s = s.Substring(0, s.Length - " Graphics".Length).Trim();
+
+        return s.Length > 18 ? s.Substring(0, 18).Trim() : s;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DXGI_ADAPTER_DESC1
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+        public uint VendorId;
+        public uint DeviceId;
+        public uint SubSysId;
+        public uint Revision;
+        public UIntPtr DedicatedVideoMemory;
+        public UIntPtr DedicatedSystemMemory;
+        public UIntPtr SharedSystemMemory;
+        public uint AdapterLuidLow;
+        public int AdapterLuidHigh;
+        public uint Flags;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int EnumAdapters1Delegate(IntPtr factory, uint adapterIndex, out IntPtr adapter);
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int GetDesc1Delegate(IntPtr adapter, out DXGI_ADAPTER_DESC1 desc);
+
+    [DllImport("dxgi.dll")]
+    private static extern int CreateDXGIFactory1(ref Guid riid, out IntPtr ppFactory);
+
     // ------------------------------------------------------------- Counters
 
     private bool _countersCreated;
     private PerformanceCounter? _cpuCounter;
+    private PerformanceCounter? _cpuTempCounter;
     private PerformanceCounter? _diskReadCounter;
     private PerformanceCounter? _diskWriteCounter;
 
@@ -85,6 +307,29 @@ public class SystemMonitor : IDisposable
         _cpuCounter = TryCreateCounter("Processor", "% Processor Time", "_Total");
         _diskReadCounter = TryCreateCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total");
         _diskWriteCounter = TryCreateCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total");
+        _cpuTempCounter = TryCreateThermalZoneCounter();
+    }
+
+    private static PerformanceCounter? TryCreateThermalZoneCounter()
+    {
+        try
+        {
+            var cat = new PerformanceCounterCategory("Thermal Zone Information");
+            foreach (string inst in cat.GetInstanceNames())
+            {
+                try
+                {
+                    var c = new PerformanceCounter("Thermal Zone Information", "Temperature", inst);
+                    double cVal = c.NextValue() - 273.15;
+                    if (cVal >= 15 && cVal <= 115)
+                        return c;
+                    c.Dispose();
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return null;
     }
 
     private static PerformanceCounter? TryCreateCounter(string category, string counter, string instance)
@@ -152,16 +397,45 @@ public class SystemMonitor : IDisposable
         }
 
         SampleRam();
+        SampleCpuTemp();
         SampleDiskSpace();
         SampleTopProcesses();
 
         // The generic counters are the only source of a per-process GPU
         // breakdown (nvidia-smi reports compute clients, not graphics), so
-        // they run either way; the NVIDIA backend then overwrites just the
-        // headline percentage with its more precise figure.
+        // they run either way. When the active GPU is NVIDIA, also query
+        // nvidia-smi asynchronously for temperature + VRAM (and headline %
+        // when the NVIDIA backend is selected).
         SampleGpuGeneric();
-        if (_backend == GpuBackend.Nvidia)
-            SampleGpuNvidia();
+        bool isNvidia = _activeGpu == null || _activeGpu.Value.VendorId == 0x10DE;
+        if (isNvidia)
+        {
+            SampleGpuNvidia(overwritePercent: _backend == GpuBackend.Nvidia);
+        }
+        else
+        {
+            GpuTempC = null;
+            GpuVramUsedBytes = 0;
+            GpuVramTotalBytes = 0;
+        }
+    }
+
+    private void SampleCpuTemp()
+    {
+        if (_cpuTempCounter == null)
+        {
+            CpuTempC = null;
+            return;
+        }
+        try
+        {
+            double c = _cpuTempCounter.NextValue() - 273.15;
+            CpuTempC = (c >= 15 && c <= 115) ? c : null;
+        }
+        catch
+        {
+            CpuTempC = null;
+        }
     }
 
     // ------------------------------------------------------------------ RAM
@@ -323,13 +597,18 @@ public class SystemMonitor : IDisposable
             _gpuCategory ??= new PerformanceCounterCategory("GPU Engine");
             string[] names = _gpuCategory.GetInstanceNames();
 
-            // Same filter Task Manager uses for its headline GPU number.
+            // Filter to the active GPU's LUID when known so discrete and
+            // integrated GPUs don't get summed together.
+            string? targetLuid = _activeGpu?.LuidKey;
             var live = new HashSet<string>();
             var byPid = new Dictionary<int, double>();
             double total = 0;
             foreach (string name in names)
             {
                 if (!name.Contains("engtype_3D"))
+                    continue;
+                if (!string.IsNullOrEmpty(targetLuid) &&
+                    !name.Contains(targetLuid, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 if (!_gpuCounters.TryGetValue(name, out var counter))
@@ -456,17 +735,24 @@ public class SystemMonitor : IDisposable
 
     private bool? _nvidiaSmiWorks; // null = not probed yet
     private volatile bool _nvidiaQueryInFlight;
+    private DateTime _lastNvidiaQuery = DateTime.MinValue;
 
-    private void SampleGpuNvidia()
+    private void SampleGpuNvidia(bool overwritePercent)
     {
         if (_nvidiaSmiWorks == false)
         {
-            GpuAvailable = false;
+            if (overwritePercent) GpuAvailable = false;
             return;
         }
+        // Poll every 2s when only fetching temp/VRAM, or 1s when also driving GPU %.
+        int minGapMs = overwritePercent ? 900 : 1900;
+        if (_lastNvidiaQuery != DateTime.MinValue &&
+            (DateTime.UtcNow - _lastNvidiaQuery).TotalMilliseconds < minGapMs)
+            return;
         if (_nvidiaQueryInFlight)
             return;
         _nvidiaQueryInFlight = true;
+        _lastNvidiaQuery = DateTime.UtcNow;
 
         // Run off the UI thread — Process.Start + WaitForExit can take
         // hundreds of ms and must never stall the widget timer.
@@ -477,7 +763,7 @@ public class SystemMonitor : IDisposable
                 var psi = new ProcessStartInfo
                 {
                     FileName = "nvidia-smi",
-                    Arguments = "--query-gpu=utilization.gpu --format=csv,noheader,nounits",
+                    Arguments = "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits",
                     RedirectStandardOutput = true,
                     UseShellExecute = false,
                     CreateNoWindow = true
@@ -486,7 +772,7 @@ public class SystemMonitor : IDisposable
                 if (proc == null)
                 {
                     _nvidiaSmiWorks = false;
-                    GpuAvailable = false;
+                    if (overwritePercent) GpuAvailable = false;
                     return;
                 }
 
@@ -495,28 +781,41 @@ public class SystemMonitor : IDisposable
                 {
                     try { proc.Kill(); } catch { }
                     _nvidiaSmiWorks = false;
-                    GpuAvailable = false;
+                    if (overwritePercent) GpuAvailable = false;
                     return;
                 }
 
-                if (proc.ExitCode == 0 &&
-                    double.TryParse(line.Trim(), System.Globalization.CultureInfo.InvariantCulture, out double util))
+                var parts = line.Split(',');
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (proc.ExitCode == 0 && parts.Length >= 4)
                 {
-                    GpuPercent = Math.Clamp(util, 0, 100);
-                    GpuAvailable = true;
+                    if (overwritePercent && double.TryParse(parts[0].Trim(), inv, out double util))
+                    {
+                        GpuPercent = Math.Clamp(util, 0, 100);
+                        GpuAvailable = true;
+                    }
+                    if (double.TryParse(parts[1].Trim(), inv, out double temp))
+                        GpuTempC = temp;
+                    if (double.TryParse(parts[2].Trim(), inv, out double memUsedMb) &&
+                        double.TryParse(parts[3].Trim(), inv, out double memTotalMb) &&
+                        memTotalMb > 0)
+                    {
+                        GpuVramUsedBytes = (long)(memUsedMb * 1024 * 1024);
+                        GpuVramTotalBytes = (long)(memTotalMb * 1024 * 1024);
+                    }
                     _nvidiaSmiWorks = true;
                 }
                 else
                 {
                     _nvidiaSmiWorks = false;
-                    GpuAvailable = false;
+                    if (overwritePercent) GpuAvailable = false;
                 }
             }
             catch
             {
                 // nvidia-smi not installed (Win32Exception) or failed.
                 _nvidiaSmiWorks = false;
-                GpuAvailable = false;
+                if (overwritePercent) GpuAvailable = false;
             }
             finally
             {
@@ -530,6 +829,7 @@ public class SystemMonitor : IDisposable
     public void Dispose()
     {
         _cpuCounter?.Dispose();
+        _cpuTempCounter?.Dispose();
         _diskReadCounter?.Dispose();
         _diskWriteCounter?.Dispose();
         foreach (var counter in _gpuCounters.Values)

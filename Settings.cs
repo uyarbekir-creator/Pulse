@@ -65,9 +65,10 @@ public class Settings
 {
     // Appearance
     public double Opacity { get; set; } = 0.9;          // 0.0 - 1.0
-    public double FontSize { get; set; } = 14;          // base font size in px
+    public double FontSize { get; set; } = 18;          // base font size in px
     public WidgetScale Scale { get; set; } = WidgetScale.Medium;
     public bool CompactLayout { get; set; } = false;    // one-line ↓/↑ layout
+    public bool TitlePulse { get; set; } = true;        // glowing pulse animation on "Pulse AIO" title
     // The look is fixed (the Nocturne palette); Opacity fades it. An older
     // "Theme" key may still sit in settings.json — it's simply ignored.
 
@@ -83,7 +84,7 @@ public class Settings
     public bool ShowPing { get; set; } = true;
     public string PingHost { get; set; } = "8.8.8.8";
     public bool ShowUsage { get; set; } = true;         // data used today
-    public bool ShowGraph { get; set; } = true;         // speed history sparkline
+    public bool ShowGraph { get; set; } = false;        // network speed history sparkline (default off)
     public bool TrayNumbers { get; set; } = true;       // draw speeds in tray icon
 
     // AIO system monitor (all opt-in; master toggle keeps the default
@@ -94,7 +95,10 @@ public class Settings
     public bool ShowGpu { get; set; } = true;
     public bool ShowDisk { get; set; } = true;
     public GpuBackend GpuBackend { get; set; } = GpuBackend.Generic;
-    public bool ShowSystemGraphs { get; set; } = false; // CPU/RAM/GPU sparklines
+    public string GpuLuid { get; set; } = "";           // empty = auto (discrete GPU first)
+    public bool ShowCpuGraph { get; set; } = false;     // CPU sparkline (default off)
+    public bool ShowRamGraph { get; set; } = false;     // RAM sparkline (default off)
+    public bool ShowGpuGraph { get; set; } = false;     // GPU sparkline (default off)
     public bool SysSingleColumn { get; set; } = false; // seed layout: one column vs 2x2
 
     // Weather frame (independent of the AIO master toggle — it isn't a
@@ -122,6 +126,7 @@ public class Settings
     public bool OutageLogging { get; set; } = false;     // outage detection + log + alerts
     public bool PerAppStats { get; set; } = false;       // ETW per-app top talker (needs admin)
     public bool GeigerMode { get; set; } = false;        // traffic click sounds
+    public double GeigerVolume { get; set; } = 0.85;     // 0.0 - 1.0
 
     // Window position (screen coordinates). NaN means "not set yet".
     public double WindowLeft { get; set; } = double.NaN;

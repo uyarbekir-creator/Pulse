@@ -39,8 +39,8 @@ public partial class App : System.Windows.Application
             if (!acquired)
             {
                 System.Windows.MessageBox.Show(
-                    "Pulse is already running (check the system tray).",
-                    "Pulse",
+                    "Pulse AIO is already running (check the system tray).",
+                    "Pulse AIO",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
                 Shutdown();

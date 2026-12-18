@@ -1,7 +1,7 @@
 <Window x:Class="Pulse.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Pulse"
+        Title="Pulse AIO"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -19,17 +19,43 @@
             <Setter Property="FontWeight" Value="Medium"/>
         </Style>
 
-        <!-- Section-header "pulse" — a slow opacity breathe echoing the app's
-             name. Shared by every section header; each header's own
-             EventTrigger applies it to itself (no TargetName needed). -->
-        <Storyboard x:Key="HeaderPulse" RepeatBehavior="Forever" AutoReverse="True">
-            <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                              From="0.35" To="0.9" Duration="0:0:1.1">
-                <DoubleAnimation.EasingFunction>
-                    <SineEase EasingMode="EaseInOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-        </Storyboard>
+        <!-- Framed badge around each section title so headers stand apart from values -->
+        <Style x:Key="HeaderBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="5,1"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+        </Style>
+
+        <!-- Flat icon button for the outer frame's top-right Settings gear -->
+        <Style x:Key="HeaderIconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4,3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Opacity" Value="0.72"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2AFFFFFF"/>
+                                <Setter Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#40FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- Drag handle: the familiar 2x3 dot-grid "move me" symbol, in each
              frame's lower-left corner. The Border needs a (near) transparent
@@ -38,10 +64,11 @@
              the frame's whole 3-column grid so Left/Bottom really lands in
              the frame's corner. -->
         <Style x:Key="FrameGrip" TargetType="Border">
-            <Setter Property="Grid.ColumnSpan" Value="3"/>
+            <Setter Property="Grid.ColumnSpan" Value="2"/>
+            <Setter Property="Grid.RowSpan" Value="2"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="VerticalAlignment" Value="Bottom"/>
-            <Setter Property="Margin" Value="-4,0,0,-3"/>
+            <Setter Property="Margin" Value="-3,0,0,-2"/>
             <Setter Property="Padding" Value="2"/>
             <Setter Property="CornerRadius" Value="3"/>
             <Setter Property="Cursor" Value="SizeAll"/>
@@ -70,63 +97,103 @@
 
     <Border x:Name="RootBorder"
             CornerRadius="10"
-            Padding="10,7"
+            BorderThickness="1"
+            BorderBrush="#3DFFFFFF"
+            Padding="5,4"
             Background="#CC1E1E1E">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-        </Border.Effect>
 
         <Grid Grid.IsSharedSizeScope="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Outer frame header bar: draggable title top-left, settings gear + 3-line menu top-right -->
+            <Grid x:Name="TitleBarGrid" Grid.Row="0" Margin="2,0,1,4"
+                  Background="#01FFFFFF" Cursor="SizeAll"
+                  MouseLeftButtonDown="OnTitleBarMouseDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="AppTitleText" Grid.Column="0"
+                           FontFamily="Consolas, Segoe UI"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Center">
+                    <TextBlock.Effect>
+                        <DropShadowEffect x:Name="TitleGlow" Color="#FFFFFF"
+                                          BlurRadius="10" ShadowDepth="0" Opacity="0"/>
+                    </TextBlock.Effect><Run Text="P" Foreground="#FF5252"/><Run Text="u" Foreground="#FF9100"/><Run Text="l" Foreground="#FFD740"/><Run Text="s" Foreground="#69F0AE"/><Run Text="e" Foreground="#40C4FF"/><Run Text=" "/><Run Text="A" Foreground="#FF7043"/><Run Text="I" Foreground="#E040FB"/><Run Text="O" Foreground="#FF4081"/></TextBlock>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="SettingsIconButton"
+                            Style="{StaticResource HeaderIconButton}"
+                            ToolTip="Settings"
+                            Click="OnSettingsIconClick"
+                            Margin="0,0,2,0">
+                        <Path Width="13" Height="13" Stretch="Uniform" Fill="#E8EAF6"
+                              Data="M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.67 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 L10.08,2.4 C9.84,2.4 9.65,2.57 9.61,2.81 L9.25,5.35 C8.66,5.59 8.12,5.92 7.63,6.29 L5.24,5.33 C5.02,5.25 4.77,5.33 4.65,5.55 L2.74,8.87 C2.62,9.08 2.66,9.34 2.86,9.48 L4.89,11.06 C4.84,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.65,21.43 9.84,21.6 10.08,21.6 L13.92,21.6 C14.16,21.6 14.36,21.43 14.39,21.19 L14.75,18.65 C15.34,18.41 15.88,18.09 16.37,17.71 L18.76,18.67 C18.98,18.75 19.23,18.67 19.35,18.45 L21.27,15.13 C21.39,14.91 21.34,14.66 21.15,14.52 L19.14,12.94 Z M12,15.6 C10.02,15.6 8.4,13.98 8.4,12 C8.4,10.02 10.02,8.4 12,8.4 C13.98,8.4 15.6,10.02 15.6,12 C15.6,13.98 13.98,15.6 12,15.6 Z"/>
+                    </Button>
+                    <Button x:Name="MenuIconButton"
+                            Style="{StaticResource HeaderIconButton}"
+                            ToolTip="Menu"
+                            Click="OnMenuIconClick">
+                        <Path Width="13" Height="11" Stretch="Uniform" Fill="#E8EAF6"
+                              Data="M0,0 H16 V2 H0 Z M0,5.5 H16 V7.5 H0 Z M0,11 H16 V13 H0 Z"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
 
         <!-- Modular frames. Every section is an independently positioned
              Canvas child (Canvas.Left/Top driven from code-behind), so frames
              can be dragged by their grips and snapped to each other. The
              canvas has no intrinsic size, so UpdateCanvasBounds() sets its
              Width/Height explicitly for SizeToContent to pick up. -->
-        <Canvas x:Name="FrameCanvas">
+        <Canvas x:Name="FrameCanvas" Grid.Row="1">
 
-        <!-- Network section: speeds, ping, usage/outage line, top talker, history graph -->
+        <!-- Network section (White): framed header top-left, ping under header,
+             speeds top-right, usage & graph below right -->
         <Border x:Name="NetworkFrame" CornerRadius="6" BorderThickness="1"
-                BorderBrush="#33FFFFFF" Padding="8,6">
+                BorderBrush="#4DFFFFFF" Padding="6,4">
         <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="NetHdr"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="NetHdr"/>
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="NetworkHeader" Grid.Column="0"
-                       Text="NETWORK" Opacity="0.75"
-                       Foreground="#AAAAAA" FontFamily="Consolas, Segoe UI"
-                       FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                       VerticalAlignment="Center" Margin="0,0,6,0">
-                <TextBlock.Triggers>
-                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                        <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                    </EventTrigger>
-                </TextBlock.Triggers>
-            </TextBlock>
+            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource HeaderBadge}"
+                    BorderBrush="#99FFFFFF" Background="#1CFFFFFF">
+                <TextBlock x:Name="NetworkHeader"
+                           Text="NETWORK"
+                           Foreground="#FFFFFF" FontFamily="Consolas, Segoe UI"
+                           FontWeight="SemiBold"/>
+            </Border>
 
-        <StackPanel Grid.Column="1">
+            <!-- Ping (Yellow): pinned left-middle directly under NETWORK header -->
+            <StackPanel x:Name="PingPanel" Grid.Row="1" Grid.Column="0"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Margin="2,3,8,10" Visibility="Collapsed">
+                <TextBlock x:Name="PingHeader" Text="Ping" Opacity="0.85"
+                           Foreground="#FFD54F" FontFamily="Consolas, Segoe UI"
+                           FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="PingText" Text=""
+                           Foreground="#FFD54F" FontFamily="Consolas, Segoe UI"
+                           FontWeight="SemiBold" HorizontalAlignment="Left"/>
+            </StackPanel>
 
-            <!-- Stacked layout: ping left third, speeds stacked on the right -->
-            <Grid x:Name="StackedPanel" HorizontalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <!-- Right column: speeds top-right, usage / per-app / graph below -->
+            <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                        HorizontalAlignment="Right" VerticalAlignment="Top">
 
-                <StackPanel x:Name="PingPanel" Grid.Column="0" VerticalAlignment="Center"
-                            Margin="0,0,12,0" Visibility="Collapsed">
-                    <TextBlock x:Name="PingHeader" Text="Ping" Opacity="0.75"
-                               Foreground="#E040FB" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="PingText" Text=""
-                               Foreground="#E040FB" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                </StackPanel>
-
-                <Grid Grid.Column="1">
+                <!-- Stacked layout: speeds stacked on the right -->
+                <Grid x:Name="StackedPanel" HorizontalAlignment="Right">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -136,310 +203,369 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- Download -->
+                    <!-- Download (Dark Green) -->
                     <Path x:Name="DownArrow" Grid.Row="0" Grid.Column="0"
                           Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
-                          Fill="#81C784" Stretch="Uniform"
+                          Fill="#388E3C" Stretch="Uniform"
                           Width="14" Height="15"
-                          VerticalAlignment="Center" Margin="0,0,6,0"/>
+                          VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <TextBlock x:Name="DownText" Grid.Row="0" Grid.Column="1"
-                               Text="0.00 Mbps" Foreground="#81C784"
+                               Text="0.00 Mbps" Foreground="#388E3C"
                                FontFamily="Consolas, Segoe UI"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Right"/>
 
-                    <!-- Upload -->
+                    <!-- Upload (Dark Blue) -->
                     <Path x:Name="UpArrow" Grid.Row="1" Grid.Column="0"
                           Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
-                          Fill="#BA68C8" Stretch="Uniform"
+                          Fill="#1976D2" Stretch="Uniform"
                           Width="14" Height="15"
-                          VerticalAlignment="Center" Margin="0,0,6,0"/>
+                          VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <TextBlock x:Name="UpText" Grid.Row="1" Grid.Column="1"
-                               Text="0.00 Mbps" Foreground="#BA68C8"
+                               Text="0.00 Mbps" Foreground="#1976D2"
                                FontFamily="Consolas, Segoe UI"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Right"/>
                 </Grid>
-            </Grid>
 
-            <!-- Compact (one-line) layout -->
-            <StackPanel x:Name="CompactPanel" Orientation="Horizontal"
-                        Visibility="Collapsed" HorizontalAlignment="Center">
-                <StackPanel x:Name="CPingPanel" VerticalAlignment="Center"
-                            Margin="0,0,12,0" Visibility="Collapsed">
-                    <TextBlock x:Name="CPingHeader" Text="Ping" Opacity="0.75"
-                               Foreground="#E040FB" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="CPingText" Text=""
-                               Foreground="#E040FB" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <!-- Compact (one-line) layout -->
+                <StackPanel x:Name="CompactPanel" Orientation="Horizontal"
+                            Visibility="Collapsed" HorizontalAlignment="Right">
+                    <Path x:Name="CDownArrow" Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
+                          Fill="#388E3C" Stretch="Uniform" Width="14" Height="15"
+                          VerticalAlignment="Center" Margin="0,0,3,0"/>
+                    <TextBlock x:Name="CDownText" Text="0.00 Mbps" Foreground="#388E3C"
+                               FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
+                    <Path x:Name="CUpArrow" Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
+                          Fill="#1976D2" Stretch="Uniform" Width="14" Height="15"
+                          VerticalAlignment="Center" Margin="8,0,3,0"/>
+                    <TextBlock x:Name="CUpText" Text="0.00 Mbps" Foreground="#1976D2"
+                               FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
                 </StackPanel>
-                <Path x:Name="CDownArrow" Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
-                      Fill="#81C784" Stretch="Uniform" Width="14" Height="15"
-                      VerticalAlignment="Center" Margin="0,0,4,0"/>
-                <TextBlock x:Name="CDownText" Text="0.00 Mbps" Foreground="#81C784"
-                           FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
-                <Path x:Name="CUpArrow" Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
-                      Fill="#BA68C8" Stretch="Uniform" Width="14" Height="15"
-                      VerticalAlignment="Center" Margin="12,0,4,0"/>
-                <TextBlock x:Name="CUpText" Text="0.00 Mbps" Foreground="#BA68C8"
-                           FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
+
+                <TextBlock x:Name="InfoText" Text=""
+                           Foreground="#E2E8F0" FontFamily="Consolas, Segoe UI"
+                           TextAlignment="Right" HorizontalAlignment="Right"
+                           Margin="0,2,0,0" Visibility="Collapsed"/>
+
+                <Grid x:Name="TopAppPanel" Margin="0,2,0,0" Visibility="Collapsed"
+                      HorizontalAlignment="Right">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TopAppNameText" Grid.Column="0" Text=""
+                               Foreground="#E2E8F0" FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                               Margin="0,0,6,0"/>
+                    <TextBlock x:Name="TopAppSpeedText" Grid.Column="1" Text=""
+                               Foreground="#FFFFFF" FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right"/>
+                </Grid>
+
+                <Canvas x:Name="GraphCanvas" Height="20" Width="115" Margin="0,3,0,0"
+                        Visibility="Collapsed" ClipToBounds="True"
+                        HorizontalAlignment="Right">
+                    <Polyline x:Name="DownLine" Stroke="#388E3C" StrokeThickness="1.5"/>
+                    <Polyline x:Name="UpLine" Stroke="#1976D2" StrokeThickness="1.5"/>
+                </Canvas>
             </StackPanel>
-
-            <!-- Ping + data usage line -->
-            <TextBlock x:Name="InfoText" Text=""
-                       Foreground="#AAAAAA" FontFamily="Consolas, Segoe UI"
-                       TextAlignment="Center" Margin="0,4,0,0"
-                       Visibility="Collapsed"/>
-
-            <!-- Experimental: per-app top talker. Name (right-aligned) and
-                 speed (right-aligned) live in separate fixed-width cells so a
-                 long app name never pushes the speed number sideways or
-                 reflows the frame. -->
-            <Grid x:Name="TopAppPanel" Margin="0,3,0,0" Visibility="Collapsed"
-                  HorizontalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="TopAppNameText" Grid.Column="0" Text=""
-                           Foreground="#AAAAAA" FontFamily="Consolas, Segoe UI"
-                           TextAlignment="Right" TextTrimming="CharacterEllipsis"
-                           Margin="0,0,8,0"/>
-                <TextBlock x:Name="TopAppSpeedText" Grid.Column="1" Text=""
-                           Foreground="#AAAAAA" FontFamily="Consolas, Segoe UI"
-                           TextAlignment="Right"/>
-            </Grid>
-
-            <!-- Speed history sparkline -->
-            <Canvas x:Name="GraphCanvas" Height="26" Width="130" Margin="0,6,0,0"
-                    Visibility="Collapsed" ClipToBounds="True"
-                    HorizontalAlignment="Center">
-                <Polyline x:Name="DownLine" Stroke="#81C784" StrokeThickness="1.5"/>
-                <Polyline x:Name="UpLine" Stroke="#BA68C8" StrokeThickness="1.5"/>
-            </Canvas>
-
-        </StackPanel>
 
             <Border Style="{StaticResource FrameGrip}" Tag="Network"
                     MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                     MouseLeftButtonUp="OnGripUp">
-                <Path Data="{StaticResource GripDots}" Fill="#AAAAAA"/>
+                <Path Data="{StaticResource GripDots}" Fill="#E2E8F0"/>
             </Border>
         </Grid>
         </Border>
 
+        <!-- CPU section (Red): framed header + percentage top-left, Top app + graph right -->
         <Border x:Name="CpuPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4DFFB74D" Padding="6,5">
+                BorderThickness="1" BorderBrush="#4DEF5350" Padding="6,4">
             <Grid>
-                <!-- header (left) + centered content + empty spacer that
-                     mirrors the header width, so the numbers sit in the
-                     true middle of the frame rather than just right of
-                     the header. -->
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="14"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="CpuHdr"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="CpuHdr"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="CpuHeader" Grid.Column="0" Text="CPU" Opacity="0.75"
-                           Foreground="#FFB74D" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                           VerticalAlignment="Center" Margin="0,0,4,0">
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            BorderBrush="#99EF5350" Background="#22EF5350">
+                        <TextBlock x:Name="CpuHeader" Text="CPU"
+                                   Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                                   FontWeight="SemiBold"/>
+                    </Border>
                     <TextBlock x:Name="CpuText" Text="—"
-                               Foreground="#FFB74D" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="CpuTopText" Text="—" Opacity="0.75"
-                               Foreground="#FFB74D" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <Canvas x:Name="CpuGraph" Height="16" Width="56" Margin="0,2,0,0"
-                            Visibility="Collapsed" ClipToBounds="True">
-                        <Polyline x:Name="CpuLine" Stroke="#FFB74D" StrokeThickness="1.2"/>
+                               Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="CpuTempText" Text="" Visibility="Collapsed"
+                               Foreground="#EF5350" Opacity="0.85"
+                               FontFamily="Consolas, Segoe UI"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="CpuTopLabel" Text="Top:" Opacity="0.62"
+                                   Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="CpuTopText" Text="—" Opacity="0.92"
+                                   Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Canvas x:Name="CpuGraph" Height="14" Width="56" Margin="0,2,0,0"
+                            Visibility="Collapsed" ClipToBounds="True"
+                            HorizontalAlignment="Right">
+                        <Polyline x:Name="CpuLine" Stroke="#EF5350" StrokeThickness="1.2"/>
                     </Canvas>
                 </StackPanel>
+
                 <Border Style="{StaticResource FrameGrip}" Tag="Cpu"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
-                    <Path Data="{StaticResource GripDots}" Fill="#FFB74D"/>
+                    <Path Data="{StaticResource GripDots}" Fill="#EF5350"/>
                 </Border>
             </Grid>
         </Border>
 
+        <!-- RAM section (Blue): framed header + percentage top-left, GB usage + Top app right -->
         <Border x:Name="RamPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4DB39DDB" Padding="6,5">
+                BorderThickness="1" BorderBrush="#4D42A5F5" Padding="6,4">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="RamHdr"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="RamHdr"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="RamHeader" Grid.Column="0" Text="RAM" Opacity="0.75"
-                           Foreground="#B39DDB" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                           VerticalAlignment="Center" Margin="0,0,4,0">
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            BorderBrush="#9942A5F5" Background="#2242A5F5">
+                        <TextBlock x:Name="RamHeader" Text="RAM"
+                                   Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                                   FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="RamPercentText" Text="—"
+                               Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                            HorizontalAlignment="Right" VerticalAlignment="Top">
                     <TextBlock x:Name="RamText" Text="—"
-                               Foreground="#B39DDB" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="RamTopText" Text="—" Opacity="0.75"
-                               Foreground="#B39DDB" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <Canvas x:Name="RamGraph" Height="16" Width="56" Margin="0,2,0,0"
-                            Visibility="Collapsed" ClipToBounds="True">
-                        <Polyline x:Name="RamLine" Stroke="#B39DDB" StrokeThickness="1.2"/>
+                               Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                               HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="RamTopLabel" Text="Top:" Opacity="0.62"
+                                   Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="RamTopText" Text="—" Opacity="0.92"
+                                   Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Canvas x:Name="RamGraph" Height="14" Width="56" Margin="0,2,0,0"
+                            Visibility="Collapsed" ClipToBounds="True"
+                            HorizontalAlignment="Right">
+                        <Polyline x:Name="RamLine" Stroke="#42A5F5" StrokeThickness="1.2"/>
                     </Canvas>
                 </StackPanel>
+
                 <Border Style="{StaticResource FrameGrip}" Tag="Ram"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
-                    <Path Data="{StaticResource GripDots}" Fill="#B39DDB"/>
+                    <Path Data="{StaticResource GripDots}" Fill="#42A5F5"/>
                 </Border>
             </Grid>
         </Border>
 
+        <!-- GPU section (Green): framed header + percentage top-left, GPU model below header, Top app right -->
         <Border x:Name="GpuPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4DFF8A65" Padding="6,5">
+                BorderThickness="1" BorderBrush="#4D66BB6A" Padding="6,4">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="GpuHdr"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="GpuHdr"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="GpuHeader" Grid.Column="0" Text="GPU" Opacity="0.75"
-                           Foreground="#FF8A65" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                           VerticalAlignment="Center" Margin="0,0,4,0">
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+
+                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            BorderBrush="#9966BB6A" Background="#2266BB6A">
+                        <TextBlock x:Name="GpuHeader" Text="GPU"
+                                   Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                                   FontWeight="SemiBold"/>
+                    </Border>
                     <TextBlock x:Name="GpuText" Text="—"
-                               Foreground="#FF8A65" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="GpuTopText" Text="—" Opacity="0.75"
-                               Foreground="#FF8A65" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <Canvas x:Name="GpuGraph" Height="16" Width="56" Margin="0,2,0,0"
-                            Visibility="Collapsed" ClipToBounds="True">
-                        <Polyline x:Name="GpuLine" Stroke="#FF8A65" StrokeThickness="1.2"/>
+                               Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="GpuTempText" Text="" Visibility="Collapsed"
+                               Foreground="#66BB6A" Opacity="0.88"
+                               FontFamily="Consolas, Segoe UI"
+                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                </StackPanel>
+
+                <TextBlock x:Name="GpuNameText" Grid.Row="1" Grid.Column="0" Text=""
+                           Foreground="#66BB6A" Opacity="0.9"
+                           FontFamily="Consolas, Segoe UI"
+                           HorizontalAlignment="Left" VerticalAlignment="Center"
+                           Margin="2,3,8,10"/>
+
+                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBlock x:Name="GpuVramText" Text="" Visibility="Collapsed"
+                               Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                               HorizontalAlignment="Right"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="GpuTopLabel" Text="Top:" Opacity="0.62"
+                                   Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="GpuTopText" Text="—" Opacity="0.92"
+                                   Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Canvas x:Name="GpuGraph" Height="14" Width="56" Margin="0,2,0,0"
+                            Visibility="Collapsed" ClipToBounds="True"
+                            HorizontalAlignment="Right">
+                        <Polyline x:Name="GpuLine" Stroke="#66BB6A" StrokeThickness="1.2"/>
                     </Canvas>
                 </StackPanel>
+
                 <Border Style="{StaticResource FrameGrip}" Tag="Gpu"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
-                    <Path Data="{StaticResource GripDots}" Fill="#FF8A65"/>
+                    <Path Data="{StaticResource GripDots}" Fill="#66BB6A"/>
                 </Border>
             </Grid>
         </Border>
 
+        <!-- Disk section (Orange): framed header top-left, fixed Read/Write labels + right-aligned rates top-right -->
         <Border x:Name="DiskPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4D4DB6AC" Padding="6,5">
+                BorderThickness="1" BorderBrush="#4DFFA726" Padding="6,4">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="DiskHdr"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="DiskHdr"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="DiskHeader" Grid.Column="0" Text="DISK" Opacity="0.75"
-                           Foreground="#4DB6AC" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                           VerticalAlignment="Center" Margin="0,0,4,0">
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-                    <TextBlock x:Name="DiskReadText" Text="—"
-                               Foreground="#4DB6AC" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="DiskWriteText" Text="—"
-                               Foreground="#4DB6AC" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="DiskSpaceText" Text=""
-                               Foreground="#4DB6AC" Opacity="0.75"
-                               FontFamily="Consolas, Segoe UI" TextAlignment="Center"
-                               HorizontalAlignment="Center"/>
-                </StackPanel>
+
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource HeaderBadge}"
+                        BorderBrush="#99FFA726" Background="#22FFA726">
+                    <TextBlock x:Name="DiskHeader" Text="DISK"
+                               Foreground="#FFA726" FontFamily="Consolas, Segoe UI"
+                               FontWeight="SemiBold"/>
+                </Border>
+
+                <!-- Separate fixed label and fixed-width value columns so Read/Write never shift -->
+                <Grid Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="DiskReadLabel" Grid.Row="0" Grid.Column="0" Text="Read"
+                               Foreground="#388E3C" Opacity="0.9"
+                               FontFamily="Consolas, Segoe UI" Margin="0,0,6,0"
+                               HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="DiskReadText" Grid.Row="0" Grid.Column="1" Text="—"
+                               Foreground="#388E3C" FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right" HorizontalAlignment="Right"/>
+
+                    <TextBlock x:Name="DiskWriteLabel" Grid.Row="1" Grid.Column="0" Text="Write"
+                               Foreground="#1976D2" Opacity="0.9"
+                               FontFamily="Consolas, Segoe UI" Margin="0,0,6,0"
+                               HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="DiskWriteText" Grid.Row="1" Grid.Column="1" Text="—"
+                               Foreground="#1976D2" FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right" HorizontalAlignment="Right"/>
+                </Grid>
+
+                <TextBlock x:Name="DiskSpaceText" Grid.Row="1" Grid.ColumnSpan="2" Text=""
+                           Foreground="#FFA726" Opacity="0.85"
+                           FontFamily="Consolas, Segoe UI" TextAlignment="Left"
+                           HorizontalAlignment="Right" Margin="0,2,0,0"/>
+
                 <Border Style="{StaticResource FrameGrip}" Tag="Disk"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
-                    <Path Data="{StaticResource GripDots}" Fill="#4DB6AC"/>
+                    <Path Data="{StaticResource GripDots}" Fill="#FFA726"/>
                 </Border>
             </Grid>
         </Border>
 
+        <!-- Weather section (Purple): framed header top-left, temperature below header, range/city/unit right -->
         <Border x:Name="WeatherPanel" CornerRadius="6" Visibility="Collapsed"
-                BorderThickness="1" BorderBrush="#4DFFF176" Padding="6,5">
+                BorderThickness="1" BorderBrush="#4DBA68C8" Padding="6,4">
             <Grid>
-                <!-- Header left, reading centered, unit picker right. The
-                     outer two columns share a width group so the temperature
-                     still lands in the frame's true middle. -->
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="WeatherEdge"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto" SharedSizeGroup="WeatherEdge"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="WeatherHeader" Grid.Column="0" Text="WEATHER" Opacity="0.75"
-                           Foreground="#FFF176" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                           VerticalAlignment="Center" Margin="0,0,4,0">
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <BeginStoryboard Storyboard="{StaticResource HeaderPulse}"/>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-                <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-                    <TextBlock x:Name="WeatherTempText" Text="—"
-                               Foreground="#FFF176" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="WeatherRangeText" Text="—" Opacity="0.75"
-                               Foreground="#FFF176" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
-                    <TextBlock x:Name="WeatherCityText" Text="" Opacity="0.75"
-                               Foreground="#FFF176" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Center"/>
+
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource HeaderBadge}"
+                        BorderBrush="#99BA68C8" Background="#22BA68C8">
+                    <TextBlock x:Name="WeatherHeader" Text="WEATHER"
+                               Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
+                               FontWeight="SemiBold"/>
+                </Border>
+
+                <TextBlock x:Name="WeatherTempText" Grid.Row="1" Grid.Column="0" Text="—"
+                           Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
+                           FontWeight="SemiBold" HorizontalAlignment="Left"
+                           VerticalAlignment="Center" Margin="2,3,8,10"/>
+
+                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                            HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBlock x:Name="WeatherRangeText" Opacity="0.95"
+                               FontFamily="Consolas, Segoe UI"
+                               HorizontalAlignment="Right"><Run x:Name="WeatherHighRun" Text="—" Foreground="#EF5350"/><Run Text="  "/><Run x:Name="WeatherLowRun" Text="" Foreground="#42A5F5"/></TextBlock>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                        <TextBlock x:Name="WeatherCityText" Text="" Opacity="0.85"
+                                   Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
+                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <RadioButton x:Name="WeatherFahrenheitRadio" GroupName="WeatherUnit"
+                                     Content="°F" Foreground="#CE93D8" Opacity="0.9"
+                                     FontFamily="Consolas, Segoe UI" Margin="0,0,4,0"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="Show temperatures in Fahrenheit"
+                                     Checked="OnWeatherUnitChecked"/>
+                        <RadioButton x:Name="WeatherCelsiusRadio" GroupName="WeatherUnit"
+                                     Content="°C" Foreground="#CE93D8" Opacity="0.9"
+                                     FontFamily="Consolas, Segoe UI"
+                                     VerticalContentAlignment="Center"
+                                     ToolTip="Show temperatures in Celsius"
+                                     Checked="OnWeatherUnitChecked"/>
+                    </StackPanel>
                 </StackPanel>
 
-                <!-- Unit picker: °F on top, °C below, each with its own radio
-                     dot. Switching refetches from the API rather than
-                     converting locally. -->
-                <StackPanel Grid.Column="2" VerticalAlignment="Center"
-                            HorizontalAlignment="Right" Margin="4,0,0,0">
-                    <RadioButton x:Name="WeatherFahrenheitRadio" GroupName="WeatherUnit"
-                                 Content="°F" Foreground="#FFF176" Opacity="0.8"
-                                 FontFamily="Consolas, Segoe UI" Margin="0,0,0,2"
-                                 VerticalContentAlignment="Center"
-                                 ToolTip="Show temperatures in Fahrenheit"
-                                 Checked="OnWeatherUnitChecked"/>
-                    <RadioButton x:Name="WeatherCelsiusRadio" GroupName="WeatherUnit"
-                                 Content="°C" Foreground="#FFF176" Opacity="0.8"
-                                 FontFamily="Consolas, Segoe UI"
-                                 VerticalContentAlignment="Center"
-                                 ToolTip="Show temperatures in Celsius"
-                                 Checked="OnWeatherUnitChecked"/>
-                </StackPanel>
                 <Border Style="{StaticResource FrameGrip}" Tag="Weather"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
-                    <Path Data="{StaticResource GripDots}" Fill="#FFF176"/>
+                    <Path Data="{StaticResource GripDots}" Fill="#CE93D8"/>
                 </Border>
             </Grid>
         </Border>
@@ -447,7 +573,7 @@
         </Canvas>
 
         <!-- Experimental: traffic particle overlay -->
-        <Canvas x:Name="ParticleCanvas" IsHitTestVisible="False" ClipToBounds="True"/>
+        <Canvas x:Name="ParticleCanvas" Grid.Row="1" IsHitTestVisible="False" ClipToBounds="True"/>
         </Grid>
     </Border>
 </Window>

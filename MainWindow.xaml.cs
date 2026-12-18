@@ -331,12 +331,10 @@ public partial class MainWindow : Window
     {
         var pingVis = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
         PingPanel.Visibility = pingVis;
-        CPingPanel.Visibility = pingVis;
         if (_settings.ShowPing)
         {
             string ping = _pingMs.HasValue ? $"{_pingMs} ms" : "— ms";
             PingText.Text = ping;
-            CPingText.Text = ping;
         }
 
         var parts = new List<string>();
@@ -413,14 +411,16 @@ public partial class MainWindow : Window
         if (!_weather.Available)
         {
             WeatherTempText.Text = "—";
-            WeatherRangeText.Text = "—";
+            WeatherHighRun.Text = "—";
+            WeatherLowRun.Text = "";
             WeatherCityText.Text = "";
             return;
         }
 
         string degree = _settings.WeatherFahrenheit ? "°F" : "°C";
         WeatherTempText.Text = $"{_weather.CurrentTemp:0}{degree}";
-        WeatherRangeText.Text = $"H {_weather.HighTemp:0}°  L {_weather.LowTemp:0}°";
+        WeatherHighRun.Text = $"H {_weather.HighTemp:0}°";
+        WeatherLowRun.Text = $"L {_weather.LowTemp:0}°";
         WeatherCityText.Text = Truncate(_weather.City, 14);
     }
 
@@ -474,15 +474,28 @@ public partial class MainWindow : Window
         if (_settings.ShowCpu)
         {
             CpuText.Text = $"{_sysMonitor.CpuPercent:0}%";
+            if (_sysMonitor.CpuTempC.HasValue)
+            {
+                CpuTempText.Text = $"{_sysMonitor.CpuTempC.Value:0}°C";
+                CpuTempText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                CpuTempText.Visibility = Visibility.Collapsed;
+            }
             CpuTopText.Text = _sysMonitor.TopCpuProcessName.Length > 0
                 ? $"{Truncate(_sysMonitor.TopCpuProcessName, 12)} {_sysMonitor.TopCpuProcessPercent:0}%"
                 : "—";
         }
 
+        const double bytesPerGb = 1024.0 * 1024.0 * 1024.0;
+
         if (_settings.ShowRam)
         {
-            RamText.Text = $"{UsageTracker.FormatBytes(_sysMonitor.RamUsedBytes)} / " +
-                            $"{UsageTracker.FormatBytes(_sysMonitor.RamTotalBytes)}";
+            double ramUsedGb = _sysMonitor.RamUsedBytes / bytesPerGb;
+            double ramTotalGb = _sysMonitor.RamTotalBytes / bytesPerGb;
+            RamPercentText.Text = $"{ramPct:0}%";
+            RamText.Text = $"{ramUsedGb:0.0}/{ramTotalGb:0.0} GB";
             RamTopText.Text = _sysMonitor.TopRamProcessName.Length > 0
                 ? $"{Truncate(_sysMonitor.TopRamProcessName, 12)} {UsageTracker.FormatBytes(_sysMonitor.TopRamProcessBytes)}"
                 : "—";
@@ -490,7 +503,28 @@ public partial class MainWindow : Window
 
         if (_settings.ShowGpu)
         {
+            GpuNameText.Text = _sysMonitor.ActiveGpuShortName;
             GpuText.Text = _sysMonitor.GpuAvailable ? $"{gpuPct:0}%" : "—";
+            if (_sysMonitor.GpuTempC.HasValue)
+            {
+                GpuTempText.Text = $"{_sysMonitor.GpuTempC.Value:0}°C";
+                GpuTempText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                GpuTempText.Visibility = Visibility.Collapsed;
+            }
+            if (_sysMonitor.GpuVramTotalBytes > 0)
+            {
+                double vramUsedGb = _sysMonitor.GpuVramUsedBytes / bytesPerGb;
+                double vramTotalGb = _sysMonitor.GpuVramTotalBytes / bytesPerGb;
+                GpuVramText.Text = $"{vramUsedGb:0.0}/{vramTotalGb:0.0} GB";
+                GpuVramText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                GpuVramText.Visibility = Visibility.Collapsed;
+            }
             GpuTopText.Text = _sysMonitor.TopGpuProcessName.Length > 0
                 ? $"{Truncate(_sysMonitor.TopGpuProcessName, 12)} {_sysMonitor.TopGpuProcessPercent:0}%"
                 : "—";
@@ -498,10 +532,15 @@ public partial class MainWindow : Window
 
         if (_settings.ShowDisk)
         {
-            DiskReadText.Text = $"Read  {UsageTracker.FormatBytes((long)_sysMonitor.DiskReadBytesPerSec)}/s";
-            DiskWriteText.Text = $"Write {UsageTracker.FormatBytes((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
+            DiskReadText.Text = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskReadBytesPerSec)}/s";
+            DiskWriteText.Text = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
             DiskSpaceText.Text = string.Join("\n", _sysMonitor.DriveSpaces.Select(d =>
-                $"{d.Letter}  {UsageTracker.FormatBytes(d.UsedBytes)} / {UsageTracker.FormatBytes(d.TotalBytes)}"));
+            {
+                double usedGb = d.UsedBytes / bytesPerGb;
+                double totalGb = d.TotalBytes / bytesPerGb;
+                double pct = d.TotalBytes > 0 ? 100.0 * d.UsedBytes / d.TotalBytes : 0;
+                return $"{d.Letter} {usedGb:0}/{totalGb:0} GB ({pct:0}%)";
+            }));
         }
 
         // Record raw samples at the not-yet-advanced cursor, same slot
@@ -513,14 +552,14 @@ public partial class MainWindow : Window
 
     private void UpdateSystemGraphs()
     {
-        if (!_settings.ShowSystemStats || !_settings.ShowSystemGraphs)
+        if (!_settings.ShowSystemStats)
             return;
 
-        if (_settings.ShowCpu)
+        if (_settings.ShowCpu && _settings.ShowCpuGraph)
             CpuLine.Points = BuildPoints(_cpuHistory, 100, CpuGraph.Width, CpuGraph.Height);
-        if (_settings.ShowRam)
+        if (_settings.ShowRam && _settings.ShowRamGraph)
             RamLine.Points = BuildPoints(_ramHistory, 100, RamGraph.Width, RamGraph.Height);
-        if (_settings.ShowGpu)
+        if (_settings.ShowGpu && _settings.ShowGpuGraph)
             GpuLine.Points = BuildPoints(_gpuHistory, 100, GpuGraph.Width, GpuGraph.Height);
     }
 
@@ -530,7 +569,7 @@ public partial class MainWindow : Window
     // frame by the grip in its lower-left corner swaps it with whichever frame
     // the pointer is over — frames never move freely, so they can't overlap or
     // drift. The resulting order lives in settings and survives restarts.
-    private const double FrameGap = 6; // gap left between frames
+    private const double FrameGap = 4; // gap left between frames
 
     private Dictionary<string, Border> _frames = new();
 
@@ -1029,15 +1068,14 @@ public partial class MainWindow : Window
         CompactPanel.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
 
         double baseSize = _settings.FontSize * _settings.ScaleFactor;
+        AppTitleText.FontSize = baseSize + 2;
         DownText.FontSize = baseSize;
         UpText.FontSize = baseSize;
         CDownText.FontSize = baseSize;
         CUpText.FontSize = baseSize;
         // Ping header/number match the download/upload numbers exactly.
         PingText.FontSize = baseSize;
-        CPingText.FontSize = baseSize;
         PingHeader.FontSize = baseSize;
-        CPingHeader.FontSize = baseSize;
         NetworkHeader.FontSize = baseSize;
 
         // Arrows are filled Paths; scale them with the font.
@@ -1054,39 +1092,45 @@ public partial class MainWindow : Window
         // Reserve enough width for the longest string this unit can produce
         // (both fonts are monospace) so the widget doesn't resize every time
         // a digit is added or dropped as the speed value changes.
-        double numberWidth = WidestSpeedSample(_settings.Unit).Length * baseSize * 0.62 + 2;
+        double numberWidth = WidestSpeedSample(_settings.Unit).Length * baseSize * 0.56 + 2;
         DownText.MinWidth = UpText.MinWidth = CDownText.MinWidth = CUpText.MinWidth = numberWidth;
 
-        // Fixed cell widths for the per-app talker line: name reserves 14
+        // Fixed cell widths for the per-app talker line: name reserves 12
         // monospace chars, speed reserves the widest value — so neither a
         // long app name nor a changing speed shifts the number or the frame.
-        TopAppNameText.MinWidth = 14 * baseSize * 0.62 + 2;
+        TopAppNameText.MinWidth = 12 * baseSize * 0.56 + 2;
         TopAppSpeedText.MinWidth = numberWidth;
 
         ApplyTheme();
 
-        double pad = 7 * _settings.ScaleFactor;
-        RootBorder.Padding = new Thickness(pad + 3, pad, pad + 3, pad);
-        RootBorder.CornerRadius = new CornerRadius(14 * _settings.ScaleFactor); // --radius-lg
+        double pad = 4 * _settings.ScaleFactor;
+        RootBorder.Padding = new Thickness(pad + 1, pad, pad + 1, pad);
+        RootBorder.CornerRadius = new CornerRadius(12 * _settings.ScaleFactor); // --radius-lg
 
-        GraphCanvas.Width = 130 * _settings.ScaleFactor;
-        GraphCanvas.Height = 26 * _settings.ScaleFactor;
+        GraphCanvas.Width = 115 * _settings.ScaleFactor;
+        GraphCanvas.Height = 20 * _settings.ScaleFactor;
         GraphCanvas.Visibility = _settings.ShowGraph ? Visibility.Visible : Visibility.Collapsed;
         PingPanel.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
-        CPingPanel.Visibility = PingPanel.Visibility;
         InfoText.Visibility = _settings.ShowUsage ? Visibility.Visible : Visibility.Collapsed;
 
         // AIO system monitor. Per-frame visibility is refreshed every tick in
         // UpdateSystemStats, this only handles sizing/theming/backend.
         _sysMonitor.Backend = _settings.GpuBackend;
+        _sysMonitor.SelectedGpuLuid = _settings.GpuLuid;
+        GpuNameText.Text = _sysMonitor.ActiveGpuShortName;
         foreach (var tb in new[]
                  {
-                     CpuText, CpuTopText, RamText, RamTopText, GpuText, GpuTopText,
-                     DiskReadText, DiskWriteText, DiskSpaceText,
+                     CpuText, CpuTempText, CpuTopText, RamPercentText, RamText, RamTopText,
+                     GpuNameText, GpuText, GpuTempText, GpuVramText, GpuTopText,
+                     DiskReadLabel, DiskWriteLabel, DiskReadText, DiskWriteText, DiskSpaceText,
                      CpuHeader, RamHeader, GpuHeader, DiskHeader,
                      WeatherHeader, WeatherTempText, WeatherRangeText, WeatherCityText
                  })
             tb.FontSize = baseSize;
+
+        // Small muted "Top:" sub-labels for CPU/RAM/GPU top-using process
+        double topLabelSize = Math.Max(10, baseSize * 0.85);
+        CpuTopLabel.FontSize = RamTopLabel.FontSize = GpuTopLabel.FontSize = topLabelSize;
 
         // The in-frame unit picker rides a bit smaller than the reading.
         WeatherFahrenheitRadio.FontSize = Math.Max(9, baseSize * 0.8);
@@ -1098,21 +1142,18 @@ public partial class MainWindow : Window
         WeatherPanel.Visibility = _settings.ShowWeather ? Visibility.Visible : Visibility.Collapsed;
         SyncWeatherUnitRadios();
 
-        // Reserve width for the longest plausible "Write 999.9 MB/s" string
-        // so the Disk box doesn't resize every tick as the digit count
-        // fluctuates with read/write throughput.
-        double diskRateWidth = "Write 999.9 MB/s".Length * baseSize * 0.62 + 2;
+        // Reserve fixed width for the value column ("999.9 MB/s") so the
+        // separate Read/Write labels on the left never shift horizontally.
+        double diskRateWidth = "999.9 MB/s".Length * baseSize * 0.56 + 2;
         DiskReadText.MinWidth = DiskWriteText.MinWidth = diskRateWidth;
 
         double graphW = 56 * _settings.ScaleFactor;
-        double graphH = 16 * _settings.ScaleFactor;
-        bool showGraphs = _settings.ShowSystemStats && _settings.ShowSystemGraphs;
-        foreach (var c in new[] { CpuGraph, RamGraph, GpuGraph })
-        {
-            c.Width = graphW;
-            c.Height = graphH;
-            c.Visibility = showGraphs ? Visibility.Visible : Visibility.Collapsed;
-        }
+        double graphH = 14 * _settings.ScaleFactor;
+        CpuGraph.Width = RamGraph.Width = GpuGraph.Width = graphW;
+        CpuGraph.Height = RamGraph.Height = GpuGraph.Height = graphH;
+        CpuGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowCpuGraph) ? Visibility.Visible : Visibility.Collapsed;
+        RamGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowRamGraph) ? Visibility.Visible : Visibility.Collapsed;
+        GpuGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowGpuGraph) ? Visibility.Visible : Visibility.Collapsed;
 
         if (_monitor.AdapterFilterId != _settings.AdapterId)
         {
@@ -1122,10 +1163,12 @@ public partial class MainWindow : Window
 
         // Experimental subsystems.
         _outage.Enabled = _settings.OutageLogging;
+        _geiger.Volume = _settings.GeigerVolume;
         bool geigerWasEnabled = _geiger.Enabled;
         _geiger.Enabled = _settings.GeigerMode;
         if (_settings.GeigerMode && !geigerWasEnabled)
             _geiger.ClickOnce(); // audible feedback that the mode is on
+        ApplyTitlePulse();
         if (_settings.PerAppStats)
             _perApp.Start();
         else
@@ -1167,22 +1210,69 @@ public partial class MainWindow : Window
 
         RootBorder.Background = new Media.SolidColorBrush(
             Media.Color.FromArgb(alpha, 0x16, 0x18, 0x26)); // --color-bg
-        InfoText.Foreground = NocturneText;
+        RootBorder.BorderBrush = NocturneHairline;
+        InfoText.Foreground = new Media.SolidColorBrush(Media.Color.FromRgb(0xE2, 0xE8, 0xF0));
 
         ApplyFrameSkin(alpha);
-        ApplyCardElevation(opacity);
     }
 
-    /// <summary>The card's ambient shadow fades out with its fill — a shadow
-    /// under an invisible card would be a floating smudge.</summary>
-    private void ApplyCardElevation(double opacity)
+    private Media.Animation.Storyboard? _titlePulseStoryboard;
+
+    private void ApplyTitlePulse()
     {
-        if (RootBorder.Effect is not Media.Effects.DropShadowEffect shadow)
-            return;
-        shadow.BlurRadius = 40;
-        shadow.ShadowDepth = 16;
-        shadow.Direction = 270; // straight down, like the CSS token
-        shadow.Opacity = 0.65 * opacity;
+        if (_settings.TitlePulse)
+        {
+            if (_titlePulseStoryboard == null)
+            {
+                var ease = new Media.Animation.SineEase { EasingMode = Media.Animation.EasingMode.EaseInOut };
+                var textAnim = new Media.Animation.DoubleAnimation(0.12, 1.0, TimeSpan.FromSeconds(1.1))
+                {
+                    EasingFunction = ease
+                };
+                Media.Animation.Storyboard.SetTarget(textAnim, AppTitleText);
+                Media.Animation.Storyboard.SetTargetProperty(textAnim, new PropertyPath(OpacityProperty));
+
+                var glowAnim = new Media.Animation.DoubleAnimation(0.0, 0.85, TimeSpan.FromSeconds(1.1))
+                {
+                    EasingFunction = ease
+                };
+                Media.Animation.Storyboard.SetTarget(glowAnim, TitleGlow);
+                Media.Animation.Storyboard.SetTargetProperty(glowAnim, new PropertyPath(Media.Effects.DropShadowEffect.OpacityProperty));
+
+                var sb = new Media.Animation.Storyboard
+                {
+                    RepeatBehavior = Media.Animation.RepeatBehavior.Forever,
+                    AutoReverse = true
+                };
+                Media.Animation.Timeline.SetDesiredFrameRate(sb, 15);
+                sb.Children.Add(textAnim);
+                sb.Children.Add(glowAnim);
+                _titlePulseStoryboard = sb;
+            }
+            _titlePulseStoryboard.Begin(this, true);
+        }
+        else
+        {
+            _titlePulseStoryboard?.Stop(this);
+            AppTitleText.Opacity = 1.0;
+            TitleGlow.Opacity = 0.0;
+        }
+    }
+
+    private void OnSettingsIconClick(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void OnMenuIconClick(object sender, RoutedEventArgs e)
+    {
+        if (_widgetMenu == null) return;
+        _widgetMenu.PlacementTarget = MenuIconButton;
+        _widgetMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        _widgetMenu.IsOpen = true;
+    }
+
+    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        OnMouseLeftButtonDown(sender, e);
+        e.Handled = true;
     }
 
     private void ApplyClickThrough()
@@ -1281,6 +1371,7 @@ public partial class MainWindow : Window
 
     private static (DockCorner Corner, string Label)[] DockOptions => DockCornerOptions.All;
 
+    private ContextMenu? _widgetMenu;
     private MenuItem? _wpfDockMenu;
     private MenuItem? _wpfTopItem;
     private readonly Dictionary<DockCorner, WinForms.ToolStripMenuItem> _trayDockItems = new();
@@ -1346,7 +1437,9 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(exitItem);
 
-        RootBorder.ContextMenu = menu;
+        // Store menu for the top-right 3-line menu button instead of right-click.
+        _widgetMenu = menu;
+        RootBorder.ContextMenu = null;
     }
 
     // ------------------------------------------------------------- Tray icon
@@ -1359,7 +1452,7 @@ public partial class MainWindow : Window
         {
             Icon = _trayIconImage,
             Visible = true,
-            Text = "Pulse"
+            Text = "Pulse AIO"
         };
 
         var menu = new WinForms.ContextMenuStrip();
@@ -1654,7 +1747,7 @@ public partial class MainWindow : Window
         _perApp.Dispose();
         _sysMonitor.Dispose();
         _weather.Dispose();
-        _geiger.Enabled = false;
+        _geiger.Dispose();
         _embedded = false;
 
         if (_hotkeyRegistered)
