@@ -193,7 +193,8 @@ public partial class SettingsWindow : Window
         ElevateButton.Visibility = AppTrafficMonitor.IsElevated
             ? Visibility.Collapsed : Visibility.Visible;
         ElevateButton.Click += (_, _) => ElevateRequested?.Invoke();
-        FeedbackButton.Click += (_, _) => OpenFeedbackUrl();
+        CheckUpdatesButton.Click += OnCheckUpdatesClick;
+        FeedbackButton.Click += (_, _) => OpenUrl("https://github.com/uyarbekir-creator/Pulse/issues");
         CloseButton.Click += (_, _) => Close();
     }
 
@@ -315,13 +316,37 @@ public partial class SettingsWindow : Window
         Notify();
     }
 
-    private static void OpenFeedbackUrl()
+    private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        FooterStatusText.Text = "Checking GitHub Releases…";
+        var info = await UpdateChecker.CheckAsync();
+        CheckUpdatesButton.IsEnabled = true;
+
+        if (!info.Success)
+        {
+            FooterStatusText.Text = $"Current: {info.CurrentVersion} (no release published yet or offline).";
+            return;
+        }
+
+        if (info.UpdateAvailable)
+        {
+            FooterStatusText.Text = $"Update available: {info.LatestVersion} (opening Releases…)";
+            OpenUrl(info.ReleaseUrl);
+        }
+        else
+        {
+            FooterStatusText.Text = $"You're up to date ({info.CurrentVersion}).";
+        }
+    }
+
+    private static void OpenUrl(string url)
     {
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = "https://github.com/uyarbekir-creator/Pulse/issues",
+                FileName = url,
                 UseShellExecute = true
             });
         }

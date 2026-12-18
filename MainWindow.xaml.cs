@@ -210,6 +210,7 @@ public partial class MainWindow : Window
         // tooltip stays live even when the widget is hidden).
         _monitor.Sample();
         RestartTimer();
+        CheckForUpdatesBackground();
 
         // Always show on launch. Hiding is per-session only — persisting a
         // hidden state made the widget seem to vanish after a reboot.
@@ -329,12 +330,20 @@ public partial class MainWindow : Window
 
     private void UpdateInfoLine()
     {
-        var pingVis = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
-        PingPanel.Visibility = pingVis;
+        bool mini = _settings.MiniMode;
+        PingPanel.Visibility = (!mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        CMiniPingText.Visibility = (mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
         if (_settings.ShowPing)
         {
             string ping = _pingMs.HasValue ? $"{_pingMs} ms" : "— ms";
             PingText.Text = ping;
+            CMiniPingText.Text = ping;
+        }
+
+        if (mini)
+        {
+            InfoText.Visibility = Visibility.Collapsed;
+            return;
         }
 
         var parts = new List<string>();
@@ -411,6 +420,7 @@ public partial class MainWindow : Window
         if (!_weather.Available)
         {
             WeatherTempText.Text = "—";
+            WeatherMiniTempText.Text = "—";
             WeatherHighRun.Text = "—";
             WeatherLowRun.Text = "";
             WeatherCityText.Text = "";
@@ -418,7 +428,9 @@ public partial class MainWindow : Window
         }
 
         string degree = _settings.WeatherFahrenheit ? "°F" : "°C";
-        WeatherTempText.Text = $"{_weather.CurrentTemp:0}{degree}";
+        string tempStr = $"{_weather.CurrentTemp:0}{degree}";
+        WeatherTempText.Text = tempStr;
+        WeatherMiniTempText.Text = tempStr;
         WeatherHighRun.Text = $"H {_weather.HighTemp:0}°";
         WeatherLowRun.Text = $"L {_weather.LowTemp:0}°";
         WeatherCityText.Text = Truncate(_weather.City, 14);
@@ -532,8 +544,12 @@ public partial class MainWindow : Window
 
         if (_settings.ShowDisk)
         {
-            DiskReadText.Text = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskReadBytesPerSec)}/s";
-            DiskWriteText.Text = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
+            string readStr = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskReadBytesPerSec)}/s";
+            string writeStr = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
+            DiskReadText.Text = readStr;
+            DiskWriteText.Text = writeStr;
+            DiskMiniReadText.Text = $"R {readStr}";
+            DiskMiniWriteText.Text = $"W {writeStr}";
             DiskSpaceText.Text = string.Join("\n", _sysMonitor.DriveSpaces.Select(d =>
             {
                 double usedGb = d.UsedBytes / bytesPerGb;
@@ -1063,9 +1079,16 @@ public partial class MainWindow : Window
         // fully readable even when the background is slid down to 0%.
         ApplyTopmost();
 
-        bool compact = _settings.CompactLayout;
+        bool mini = _settings.MiniMode;
+        bool compact = _settings.CompactLayout || mini;
         StackedPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         CompactPanel.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+
+        // Visual feedback on the Mini toggle button in the header bar.
+        MiniModeBadge.Background = new Media.SolidColorBrush(
+            mini ? Media.Color.FromArgb(0x45, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
+        MiniModeBadge.BorderBrush = new Media.SolidColorBrush(
+            mini ? Media.Color.FromArgb(0xCC, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x66, 0xE8, 0xEA, 0xF6));
 
         double baseSize = _settings.FontSize * _settings.ScaleFactor;
         AppTitleText.FontSize = baseSize + 2;
@@ -1075,6 +1098,7 @@ public partial class MainWindow : Window
         CUpText.FontSize = baseSize;
         // Ping header/number match the download/upload numbers exactly.
         PingText.FontSize = baseSize;
+        CMiniPingText.FontSize = baseSize;
         PingHeader.FontSize = baseSize;
         NetworkHeader.FontSize = baseSize;
 
@@ -1109,9 +1133,10 @@ public partial class MainWindow : Window
 
         GraphCanvas.Width = 115 * _settings.ScaleFactor;
         GraphCanvas.Height = 20 * _settings.ScaleFactor;
-        GraphCanvas.Visibility = _settings.ShowGraph ? Visibility.Visible : Visibility.Collapsed;
-        PingPanel.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
-        InfoText.Visibility = _settings.ShowUsage ? Visibility.Visible : Visibility.Collapsed;
+        GraphCanvas.Visibility = (!mini && _settings.ShowGraph) ? Visibility.Visible : Visibility.Collapsed;
+        PingPanel.Visibility = (!mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        CMiniPingText.Visibility = (mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        InfoText.Visibility = (!mini && _settings.ShowUsage) ? Visibility.Visible : Visibility.Collapsed;
 
         // AIO system monitor. Per-frame visibility is refreshed every tick in
         // UpdateSystemStats, this only handles sizing/theming/backend.
@@ -1122,11 +1147,29 @@ public partial class MainWindow : Window
                  {
                      CpuText, CpuTempText, CpuTopText, RamPercentText, RamText, RamTopText,
                      GpuNameText, GpuText, GpuTempText, GpuVramText, GpuTopText,
-                     DiskReadLabel, DiskWriteLabel, DiskReadText, DiskWriteText, DiskSpaceText,
+                     DiskReadLabel, DiskWriteLabel, DiskReadText, DiskWriteText,
+                     DiskMiniReadText, DiskMiniWriteText, DiskSpaceText,
                      CpuHeader, RamHeader, GpuHeader, DiskHeader,
-                     WeatherHeader, WeatherTempText, WeatherRangeText, WeatherCityText
+                     WeatherHeader, WeatherTempText, WeatherMiniTempText, WeatherRangeText, WeatherCityText
                  })
             tb.FontSize = baseSize;
+
+        // Collapse every box to a single compact line in Mini mode.
+        var fullVis = mini ? Visibility.Collapsed : Visibility.Visible;
+        var miniVis = mini ? Visibility.Visible : Visibility.Collapsed;
+        CpuSpacerRow.MinHeight = mini ? 0 : 14;
+        CpuTopRow.Visibility = fullVis;
+        RamTopRow.Visibility = fullVis;
+        GpuNameText.Visibility = fullVis;
+        GpuTopRow.Visibility = fullVis;
+        DiskRatesGrid.Visibility = fullVis;
+        DiskSpaceText.Visibility = fullVis;
+        DiskMiniPanel.Visibility = miniVis;
+        WeatherTempText.Visibility = fullVis;
+        WeatherCityRow.Visibility = fullVis;
+        WeatherMiniTempText.Visibility = miniVis;
+        NetworkGrip.Visibility = CpuGrip.Visibility = RamGrip.Visibility =
+            GpuGrip.Visibility = DiskGrip.Visibility = WeatherGrip.Visibility = fullVis;
 
         // Small muted "Top:" sub-labels for CPU/RAM/GPU top-using process
         double topLabelSize = Math.Max(10, baseSize * 0.85);
@@ -1151,9 +1194,9 @@ public partial class MainWindow : Window
         double graphH = 14 * _settings.ScaleFactor;
         CpuGraph.Width = RamGraph.Width = GpuGraph.Width = graphW;
         CpuGraph.Height = RamGraph.Height = GpuGraph.Height = graphH;
-        CpuGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowCpuGraph) ? Visibility.Visible : Visibility.Collapsed;
-        RamGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowRamGraph) ? Visibility.Visible : Visibility.Collapsed;
-        GpuGraph.Visibility = (_settings.ShowSystemStats && _settings.ShowGpuGraph) ? Visibility.Visible : Visibility.Collapsed;
+        CpuGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowCpuGraph) ? Visibility.Visible : Visibility.Collapsed;
+        RamGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowRamGraph) ? Visibility.Visible : Visibility.Collapsed;
+        GpuGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowGpuGraph) ? Visibility.Visible : Visibility.Collapsed;
 
         if (_monitor.AdapterFilterId != _settings.AdapterId)
         {
@@ -1173,7 +1216,7 @@ public partial class MainWindow : Window
             _perApp.Start();
         else
             _perApp.Stop();
-        TopAppPanel.Visibility = _settings.PerAppStats ? Visibility.Visible : Visibility.Collapsed;
+        TopAppPanel.Visibility = (!mini && _settings.PerAppStats) ? Visibility.Visible : Visibility.Collapsed;
         if (_settings.TrafficParticles)
         {
             _particleTimer.Start();
@@ -1256,6 +1299,92 @@ public partial class MainWindow : Window
             _titlePulseStoryboard?.Stop(this);
             AppTitleText.Opacity = 1.0;
             TitleGlow.Opacity = 0.0;
+        }
+    }
+
+    private string _latestReleaseUrl = UpdateChecker.ReleasesPageUrl;
+
+    private async void CheckForUpdatesBackground()
+    {
+        try
+        {
+            await Task.Delay(3000);
+            var info = await UpdateChecker.CheckAsync();
+            if (info.UpdateAvailable)
+            {
+                _latestReleaseUrl = info.ReleaseUrl;
+                Dispatcher.Invoke(() =>
+                {
+                    UpdateBadgeButton.ToolTip = $"Update available ({info.LatestVersion}) — click to download";
+                    UpdateBadgeButton.Visibility = Visibility.Visible;
+                });
+            }
+        }
+        catch { }
+    }
+
+    private void OnUpdateBadgeClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = _latestReleaseUrl,
+                UseShellExecute = true
+            });
+        }
+        catch { }
+    }
+
+    private void OnMiniModeClick(object sender, RoutedEventArgs e)
+    {
+        _settings.MiniMode = !_settings.MiniMode;
+        _settings.Save();
+        ApplySettings();
+        RequestRelayout();
+    }
+
+    private void OnNetworkFrameMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            OpenSpeedTest();
+        }
+    }
+
+    private void OnSystemFrameMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "taskmgr",
+                    UseShellExecute = true
+                });
+            }
+            catch { }
+        }
+    }
+
+    private void OnDiskFrameMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            e.Handled = true;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = "shell:MyComputerFolder",
+                    UseShellExecute = true
+                });
+            }
+            catch { }
         }
     }
 

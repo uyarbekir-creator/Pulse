@@ -9,10 +9,11 @@ namespace Pulse;
 /// Real-time Geiger-Müller counter audio player whose click rate follows
 /// network traffic using a sample-accurate Poisson process.
 ///
-/// Plays 12 isolated real Geiger-Müller counter clicks extracted from
-/// Wikimedia Commons "File:Geiger_counter.ogg" by jo0ls (CC BY 3.0),
-/// mixed polyphonically into a low-latency 44.1 kHz PCM stream via winmm.dll
-/// so high traffic naturally blends into an authentic radiation crackle.
+/// Plays 24 isolated real clicks recorded from a 1960s militarized vacuum-tube
+/// Geiger-Müller radiation detector ("old fashioned geiger counter clicks" by
+/// Jon5515, Freesound #870330, CC BY 4.0), mixed polyphonically into a
+/// low-latency 44.1 kHz PCM stream via winmm.dll so high traffic naturally
+/// blends into an authentic Chernobyl-style radiation crackle.
 /// </summary>
 public sealed class GeigerPlayer : IDisposable
 {

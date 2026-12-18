@@ -62,17 +62,21 @@
 
     <DockPanel Margin="14">
 
-        <!-- Footer sits outside the tabs so Close & Feedback are always reachable. -->
+        <!-- Footer sits outside the tabs so Close, Update & Feedback are always reachable. -->
         <Border DockPanel.Dock="Bottom" BorderBrush="#FF444444" BorderThickness="0,1,0,0"
                 Margin="0,10,0,0" Padding="0,10,0,0">
             <DockPanel>
-                <Button x:Name="CloseButton" Content="Close" Width="80" Height="28"
+                <Button x:Name="CloseButton" Content="Close" Width="76" Height="28"
                         DockPanel.Dock="Right" HorizontalAlignment="Right"/>
-                <Button x:Name="FeedbackButton" Content="Feedback / Suggest…" Padding="10,0" Height="28"
-                        Margin="0,0,8,0" DockPanel.Dock="Right"
+                <Button x:Name="FeedbackButton" Content="Feedback…" Padding="10,0" Height="28"
+                        Margin="0,0,6,0" DockPanel.Dock="Right"
                         ToolTip="Open GitHub Issues to report bugs or suggest features"/>
-                <TextBlock Text="Changes apply instantly. Drag the title bar to move; use the ☰ button for quick options."
-                           Style="{StaticResource Hint}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                <Button x:Name="CheckUpdatesButton" Content="Check Updates" Padding="10,0" Height="28"
+                        Margin="0,0,6,0" DockPanel.Dock="Right"
+                        ToolTip="Check GitHub Releases for a newer version"/>
+                <TextBlock x:Name="FooterStatusText"
+                           Text="Changes apply instantly. Use the ☰ menu for quick options."
+                           Style="{StaticResource Hint}" Margin="0,0,10,0" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
 

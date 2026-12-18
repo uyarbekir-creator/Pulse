@@ -129,6 +129,32 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                             HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="UpdateBadgeButton"
+                            Style="{StaticResource HeaderIconButton}"
+                            Visibility="Collapsed"
+                            Click="OnUpdateBadgeClick"
+                            Margin="0,0,3,0"
+                            ToolTip="Update available — click to download">
+                        <Border CornerRadius="3" BorderThickness="1"
+                                BorderBrush="#9969F0AE" Background="#2669F0AE"
+                                Padding="4,0">
+                            <TextBlock Text="↑" Foreground="#69F0AE" FontSize="11"
+                                       FontWeight="Bold" FontFamily="Consolas, Segoe UI"/>
+                        </Border>
+                    </Button>
+                    <Button x:Name="MiniModeButton"
+                            Style="{StaticResource HeaderIconButton}"
+                            ToolTip="Toggle single-line mini mode"
+                            Click="OnMiniModeClick"
+                            Margin="0,0,3,0">
+                        <Border x:Name="MiniModeBadge" CornerRadius="3" BorderThickness="1"
+                                BorderBrush="#66E8EAF6" Background="#16FFFFFF"
+                                Padding="4,0">
+                            <TextBlock x:Name="MiniModeLabel" Text="Mini"
+                                       Foreground="#E8EAF6" FontSize="11"
+                                       FontWeight="SemiBold" FontFamily="Consolas, Segoe UI"/>
+                        </Border>
+                    </Button>
                     <Button x:Name="SettingsIconButton"
                             Style="{StaticResource HeaderIconButton}"
                             ToolTip="Settings"
@@ -155,9 +181,10 @@
         <Canvas x:Name="FrameCanvas" Grid.Row="1">
 
         <!-- Network section (White): framed header top-left, ping under header,
-             speeds top-right, usage & graph below right -->
+             speeds top-right, usage & graph below right. Double-click opens Speed Test. -->
         <Border x:Name="NetworkFrame" CornerRadius="6" BorderThickness="1"
-                BorderBrush="#4DFFFFFF" Padding="6,4">
+                BorderBrush="#4DFFFFFF" Padding="6,4"
+                PreviewMouseLeftButtonDown="OnNetworkFrameMouseDown">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -231,6 +258,10 @@
                 <!-- Compact (one-line) layout -->
                 <StackPanel x:Name="CompactPanel" Orientation="Horizontal"
                             Visibility="Collapsed" HorizontalAlignment="Right">
+                    <TextBlock x:Name="CMiniPingText" Text="" Foreground="#FFD54F"
+                               FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,8,0"
+                               Visibility="Collapsed"/>
                     <Path x:Name="CDownArrow" Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
                           Fill="#388E3C" Stretch="Uniform" Width="14" Height="15"
                           VerticalAlignment="Center" Margin="0,0,3,0"/>
@@ -271,7 +302,7 @@
                 </Canvas>
             </StackPanel>
 
-            <Border Style="{StaticResource FrameGrip}" Tag="Network"
+            <Border x:Name="NetworkGrip" Style="{StaticResource FrameGrip}" Tag="Network"
                     MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                     MouseLeftButtonUp="OnGripUp">
                 <Path Data="{StaticResource GripDots}" Fill="#E2E8F0"/>
@@ -279,13 +310,14 @@
         </Grid>
         </Border>
 
-        <!-- CPU section (Red): framed header + percentage top-left, Top app + graph right -->
+        <!-- CPU section (Red): double-click opens Task Manager -->
         <Border x:Name="CpuPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4DEF5350" Padding="6,4">
+                BorderThickness="1" BorderBrush="#4DEF5350" Padding="6,4"
+                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*" MinHeight="14"/>
+                    <RowDefinition x:Name="CpuSpacerRow" Height="*" MinHeight="14"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -311,7 +343,7 @@
 
                 <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
                             HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel x:Name="CpuTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="CpuTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -326,7 +358,7 @@
                     </Canvas>
                 </StackPanel>
 
-                <Border Style="{StaticResource FrameGrip}" Tag="Cpu"
+                <Border x:Name="CpuGrip" Style="{StaticResource FrameGrip}" Tag="Cpu"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#EF5350"/>
@@ -334,9 +366,10 @@
             </Grid>
         </Border>
 
-        <!-- RAM section (Blue): framed header + percentage top-left, GB usage + Top app right -->
+        <!-- RAM section (Blue): double-click opens Task Manager -->
         <Border x:Name="RamPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4D42A5F5" Padding="6,4">
+                BorderThickness="1" BorderBrush="#4D42A5F5" Padding="6,4"
+                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -365,7 +398,7 @@
                     <TextBlock x:Name="RamText" Text="—"
                                Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
                                HorizontalAlignment="Right"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel x:Name="RamTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="RamTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -380,7 +413,7 @@
                     </Canvas>
                 </StackPanel>
 
-                <Border Style="{StaticResource FrameGrip}" Tag="Ram"
+                <Border x:Name="RamGrip" Style="{StaticResource FrameGrip}" Tag="Ram"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#42A5F5"/>
@@ -388,9 +421,10 @@
             </Grid>
         </Border>
 
-        <!-- GPU section (Green): framed header + percentage top-left, GPU model below header, Top app right -->
+        <!-- GPU section (Green): double-click opens Task Manager -->
         <Border x:Name="GpuPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4D66BB6A" Padding="6,4">
+                BorderThickness="1" BorderBrush="#4D66BB6A" Padding="6,4"
+                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -429,7 +463,7 @@
                     <TextBlock x:Name="GpuVramText" Text="" Visibility="Collapsed"
                                Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
                                HorizontalAlignment="Right"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel x:Name="GpuTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="GpuTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
@@ -444,7 +478,7 @@
                     </Canvas>
                 </StackPanel>
 
-                <Border Style="{StaticResource FrameGrip}" Tag="Gpu"
+                <Border x:Name="GpuGrip" Style="{StaticResource FrameGrip}" Tag="Gpu"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#66BB6A"/>
@@ -452,9 +486,10 @@
             </Grid>
         </Border>
 
-        <!-- Disk section (Orange): framed header top-left, fixed Read/Write labels + right-aligned rates top-right -->
+        <!-- Disk section (Orange): double-click opens This PC -->
         <Border x:Name="DiskPanel" CornerRadius="6"
-                BorderThickness="1" BorderBrush="#4DFFA726" Padding="6,4">
+                BorderThickness="1" BorderBrush="#4DFFA726" Padding="6,4"
+                PreviewMouseLeftButtonDown="OnDiskFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -472,8 +507,8 @@
                                FontWeight="SemiBold"/>
                 </Border>
 
-                <!-- Separate fixed label and fixed-width value columns so Read/Write never shift -->
-                <Grid Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <!-- Normal 2-row fixed-label rates -->
+                <Grid x:Name="DiskRatesGrid" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -500,12 +535,22 @@
                                TextAlignment="Right" HorizontalAlignment="Right"/>
                 </Grid>
 
+                <!-- Mini single-line Read / Write rates -->
+                <StackPanel x:Name="DiskMiniPanel" Grid.Row="0" Grid.Column="1"
+                            Orientation="Horizontal" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="DiskMiniReadText" Text="R —" Foreground="#388E3C"
+                               FontFamily="Consolas, Segoe UI" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="DiskMiniWriteText" Text="W —" Foreground="#1976D2"
+                               FontFamily="Consolas, Segoe UI"/>
+                </StackPanel>
+
                 <TextBlock x:Name="DiskSpaceText" Grid.Row="1" Grid.ColumnSpan="2" Text=""
                            Foreground="#FFA726" Opacity="0.85"
                            FontFamily="Consolas, Segoe UI" TextAlignment="Left"
                            HorizontalAlignment="Right" Margin="0,2,0,0"/>
 
-                <Border Style="{StaticResource FrameGrip}" Tag="Disk"
+                <Border x:Name="DiskGrip" Style="{StaticResource FrameGrip}" Tag="Disk"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#FFA726"/>
@@ -513,7 +558,7 @@
             </Grid>
         </Border>
 
-        <!-- Weather section (Purple): framed header top-left, temperature below header, range/city/unit right -->
+        <!-- Weather section (Purple) -->
         <Border x:Name="WeatherPanel" CornerRadius="6" Visibility="Collapsed"
                 BorderThickness="1" BorderBrush="#4DBA68C8" Padding="6,4">
             <Grid>
@@ -526,12 +571,18 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource HeaderBadge}"
-                        BorderBrush="#99BA68C8" Background="#22BA68C8">
-                    <TextBlock x:Name="WeatherHeader" Text="WEATHER"
+                <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            BorderBrush="#99BA68C8" Background="#22BA68C8">
+                        <TextBlock x:Name="WeatherHeader" Text="WEATHER"
+                                   Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
+                                   FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="WeatherMiniTempText" Text="—" Visibility="Collapsed"
                                Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold"/>
-                </Border>
+                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
 
                 <TextBlock x:Name="WeatherTempText" Grid.Row="1" Grid.Column="0" Text="—"
                            Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
@@ -543,7 +594,7 @@
                     <TextBlock x:Name="WeatherRangeText" Opacity="0.95"
                                FontFamily="Consolas, Segoe UI"
                                HorizontalAlignment="Right"><Run x:Name="WeatherHighRun" Text="—" Foreground="#EF5350"/><Run Text="  "/><Run x:Name="WeatherLowRun" Text="" Foreground="#42A5F5"/></TextBlock>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                    <StackPanel x:Name="WeatherCityRow" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
                         <TextBlock x:Name="WeatherCityText" Text="" Opacity="0.85"
                                    Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,6,0"/>
@@ -562,7 +613,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Border Style="{StaticResource FrameGrip}" Tag="Weather"
+                <Border x:Name="WeatherGrip" Style="{StaticResource FrameGrip}" Tag="Weather"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#CE93D8"/>

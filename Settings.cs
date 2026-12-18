@@ -68,6 +68,7 @@ public class Settings
     public double FontSize { get; set; } = 18;          // base font size in px
     public WidgetScale Scale { get; set; } = WidgetScale.Medium;
     public bool CompactLayout { get; set; } = false;    // one-line ↓/↑ layout
+    public bool MiniMode { get; set; } = false;         // every box collapses to a single compact line
     public bool TitlePulse { get; set; } = true;        // glowing pulse animation on "Pulse AIO" title
     // The look is fixed (the Nocturne palette); Opacity fades it. An older
     // "Theme" key may still sit in settings.json — it's simply ignored.
