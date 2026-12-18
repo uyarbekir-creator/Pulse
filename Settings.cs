@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -16,6 +16,13 @@ public enum WidgetScale
     Small,
     Medium,
     Large
+}
+
+public enum ViewMode
+{
+    Normal,
+    Mini,
+    Tiny
 }
 
 public enum DockCorner
@@ -68,8 +75,8 @@ public class Settings
     public double FontSize { get; set; } = 18;          // base font size in px
     public WidgetScale Scale { get; set; } = WidgetScale.Medium;
     public bool CompactLayout { get; set; } = false;    // one-line ↓/↑ layout
-    public bool MiniMode { get; set; } = false;         // every box collapses to a single compact line
-    public bool TitlePulse { get; set; } = true;        // glowing pulse animation on "Pulse AIO" title
+    public ViewMode ViewMode { get; set; } = ViewMode.Normal; // Normal / Mini / Tiny
+    public bool TitlePulse { get; set; } = true;        // glowing pulse animation on "Pulse" title
     // The look is fixed (the Nocturne palette); Opacity fades it. An older
     // "Theme" key may still sit in settings.json — it's simply ignored.
 

@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
 
@@ -41,7 +41,7 @@ public static class UpdateChecker
         {
             using var http = Ipv4Http.Create(10);
             using var req = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApi);
-            req.Headers.UserAgent.ParseAdd($"PulseAIO/{current.Major}.{current.Minor}.{current.Build}");
+            req.Headers.UserAgent.ParseAdd($"Pulse/{current.Major}.{current.Minor}.{current.Build}");
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
 
             using var resp = await http.SendAsync(req);

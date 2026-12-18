@@ -124,7 +124,8 @@ public partial class SettingsWindow : Window
         GpuGraphCheck.IsChecked = _settings.ShowGpuGraph;
         SysSingleColumnCheck.IsChecked = _settings.SysSingleColumn;
         WeatherCheck.IsChecked = _settings.ShowWeather;
-        WeatherFahrenheitCheck.IsChecked = _settings.WeatherFahrenheit;
+        WeatherUnitSwitch.IsChecked = _settings.WeatherFahrenheit;
+        UpdateWeatherUnitLabels();
 
         // Experimental
         EmbedCheck.IsChecked = _settings.DesktopEmbedded;
@@ -177,7 +178,8 @@ public partial class SettingsWindow : Window
         WireCheck(GpuGraphCheck, v => _settings.ShowGpuGraph = v);
         WireCheck(SysSingleColumnCheck, v => _settings.SysSingleColumn = v);
         WireCheck(WeatherCheck, v => _settings.ShowWeather = v);
-        WireCheck(WeatherFahrenheitCheck, v => _settings.WeatherFahrenheit = v);
+        WeatherUnitSwitch.Checked += OnWeatherUnitSwitchChanged;
+        WeatherUnitSwitch.Unchecked += OnWeatherUnitSwitchChanged;
 
         WireCheck(EmbedCheck, v => _settings.DesktopEmbedded = v);
         WireCheck(ParticleCheck, v => _settings.TrafficParticles = v);
@@ -306,6 +308,21 @@ public partial class SettingsWindow : Window
             _settings.PingHost = host;
             Notify();
         }
+    }
+
+    private void OnWeatherUnitSwitchChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.WeatherFahrenheit = WeatherUnitSwitch.IsChecked == true;
+        UpdateWeatherUnitLabels();
+        Notify();
+    }
+
+    private void UpdateWeatherUnitLabels()
+    {
+        bool f = WeatherUnitSwitch.IsChecked == true;
+        CelsiusUnitLabel.Opacity = f ? 0.55 : 1.0;
+        FahrenheitUnitLabel.Opacity = f ? 1.0 : 0.55;
     }
 
     private void OnGeigerVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

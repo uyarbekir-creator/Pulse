@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -39,8 +39,8 @@ public partial class App : System.Windows.Application
             if (!acquired)
             {
                 System.Windows.MessageBox.Show(
-                    "Pulse AIO is already running (check the system tray).",
-                    "Pulse AIO",
+                    "Pulse is already running (check the system tray).",
+                    "Pulse",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
                 Shutdown();

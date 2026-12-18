@@ -18,6 +18,9 @@ public class SystemMonitor : IDisposable
     /// <summary>CPU load 0-100 across all cores.</summary>
     public double CpuPercent { get; private set; }
 
+    /// <summary>Live CPU clock frequency in GHz (base MHz * % Processor Performance), 0 if unavailable.</summary>
+    public double CpuGhz { get; private set; }
+
     /// <summary>CPU temperature in °C when exposed by ACPI Thermal Zone counters, else null.</summary>
     public double? CpuTempC { get; private set; }
 
@@ -288,6 +291,8 @@ public class SystemMonitor : IDisposable
 
     private bool _countersCreated;
     private PerformanceCounter? _cpuCounter;
+    private PerformanceCounter? _cpuPerfCounter;
+    private double _cpuBaseMhz;
     private PerformanceCounter? _cpuTempCounter;
     private PerformanceCounter? _diskReadCounter;
     private PerformanceCounter? _diskWriteCounter;
@@ -305,9 +310,24 @@ public class SystemMonitor : IDisposable
         _countersCreated = true;
 
         _cpuCounter = TryCreateCounter("Processor", "% Processor Time", "_Total");
+        _cpuPerfCounter = TryCreateCounter("Processor Information", "% Processor Performance", "_Total");
+        _cpuBaseMhz = ReadCpuBaseMhz();
         _diskReadCounter = TryCreateCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total");
         _diskWriteCounter = TryCreateCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total");
         _cpuTempCounter = TryCreateThermalZoneCounter();
+    }
+
+    private static double ReadCpuBaseMhz()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            if (key?.GetValue("~MHz") is int mhz && mhz > 0)
+                return mhz;
+        }
+        catch { }
+        return 0;
     }
 
     private static PerformanceCounter? TryCreateThermalZoneCounter()
@@ -383,15 +403,23 @@ public class SystemMonitor : IDisposable
             // uses — real numbers start next cycle, which the throttle above
             // guarantees is >=1s later.
             SafeNext(_cpuCounter);
+            SafeNext(_cpuPerfCounter);
             SafeNext(_diskReadCounter);
             SafeNext(_diskWriteCounter);
             CpuPercent = 0;
+            CpuGhz = _cpuBaseMhz > 0 ? _cpuBaseMhz / 1000.0 : 0;
             DiskReadBytesPerSec = 0;
             DiskWriteBytesPerSec = 0;
         }
         else
         {
             CpuPercent = Math.Clamp(SafeNext(_cpuCounter), 0, 100);
+            if (_cpuBaseMhz > 0 && _cpuPerfCounter != null)
+            {
+                double perfPct = SafeNext(_cpuPerfCounter);
+                if (perfPct > 0)
+                    CpuGhz = (_cpuBaseMhz * (perfPct / 100.0)) / 1000.0;
+            }
             DiskReadBytesPerSec = Math.Max(0, SafeNext(_diskReadCounter));
             DiskWriteBytesPerSec = Math.Max(0, SafeNext(_diskWriteCounter));
         }
@@ -829,6 +857,7 @@ public class SystemMonitor : IDisposable
     public void Dispose()
     {
         _cpuCounter?.Dispose();
+        _cpuPerfCounter?.Dispose();
         _cpuTempCounter?.Dispose();
         _diskReadCounter?.Dispose();
         _diskWriteCounter?.Dispose();

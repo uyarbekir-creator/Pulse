@@ -196,9 +196,7 @@ public class SpeedMonitor
                     return $"{bits / 1_000_000_000:0.00} Gbps";
                 if (bits >= 1_000_000)
                     return $"{bits / 1_000_000:0.0} Mbps";
-                if (bits >= 1_000)
-                    return $"{bits / 1_000:0.0} Kbps";
-                return $"{bits:0} bps";
+                return $"{bits / 1_000:0.0} Kbps";
             }
             case SpeedUnit.Mbps:
             default:
@@ -207,6 +205,39 @@ public class SpeedMonitor
                 if (mbit >= 100) return $"{mbit:0} Mbps";
                 if (mbit >= 10) return $"{mbit:0.0} Mbps";
                 return $"{mbit:0.00} Mbps";
+            }
+        }
+    }
+
+    /// <summary>
+    /// Integer-only speed formatter (no decimals, minimum unit KB/s or Kbps)
+    /// used by Tiny mode so cells stay narrow and crisp.
+    /// </summary>
+    public static string FormatInteger(double bytesPerSec, SpeedUnit unit)
+    {
+        switch (unit)
+        {
+            case SpeedUnit.MBps:
+            {
+                double kb = bytesPerSec / 1024.0;
+                if (kb < 999.5) return $"{kb:0} KB/s";
+                double mb = kb / 1024.0;
+                if (mb < 999.5) return $"{mb:0} MB/s";
+                return $"{mb / 1024.0:0} GB/s";
+            }
+            case SpeedUnit.Auto:
+            {
+                double kbit = (bytesPerSec * 8.0) / 1_000.0;
+                if (kbit < 999.5) return $"{kbit:0} Kbps";
+                double mbit = kbit / 1_000.0;
+                if (mbit < 999.5) return $"{mbit:0} Mbps";
+                return $"{mbit / 1_000.0:0} Gbps";
+            }
+            case SpeedUnit.Mbps:
+            default:
+            {
+                double mbit = (bytesPerSec * 8.0) / 1_000_000.0;
+                return $"{mbit:0} Mbps";
             }
         }
     }

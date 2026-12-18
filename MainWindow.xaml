@@ -1,7 +1,7 @@
-<Window x:Class="Pulse.MainWindow"
+﻿<Window x:Class="Pulse.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Pulse AIO"
+        Title="Pulse"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -26,7 +26,40 @@
             <Setter Property="Padding" Value="5,1"/>
             <Setter Property="HorizontalAlignment" Value="Left"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
-            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+
+        <!-- Horizontal framed mini-box for each metric in Tiny single-line mode -->
+        <Style x:Key="TinyBox" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Compact RadioButton with label on the LEFT and zero gap before the circle (°F○) -->
+        <Style x:Key="LeftLabelRadio" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center" Margin="0"/>
+                            <Grid Width="11" Height="11" VerticalAlignment="Center" Margin="1,0,0,0">
+                                <Ellipse Stroke="{TemplateBinding Foreground}" StrokeThickness="1.2" Fill="Transparent"/>
+                                <Ellipse x:Name="Dot" Width="5" Height="5" Fill="{TemplateBinding Foreground}" Visibility="Collapsed"/>
+                            </Grid>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- Flat icon button for the outer frame's top-right Settings gear -->
@@ -108,26 +141,130 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Outer frame header bar: draggable title top-left, settings gear + 3-line menu top-right -->
+            <!-- Outer frame header bar: draggable title left, Tiny horizontal boxes middle, Size/Menu right -->
             <Grid x:Name="TitleBarGrid" Grid.Row="0" Margin="2,0,1,4"
                   Background="#01FFFFFF" Cursor="SizeAll"
                   MouseLeftButtonDown="OnTitleBarMouseDown">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="AppTitleText" Grid.Column="0"
-                           FontFamily="Consolas, Segoe UI"
-                           FontWeight="Bold"
-                           HorizontalAlignment="Left"
-                           VerticalAlignment="Center">
-                    <TextBlock.Effect>
-                        <DropShadowEffect x:Name="TitleGlow" Color="#FFFFFF"
-                                          BlurRadius="10" ShadowDepth="0" Opacity="0"/>
-                    </TextBlock.Effect><Run Text="P" Foreground="#FF5252"/><Run Text="u" Foreground="#FF9100"/><Run Text="l" Foreground="#FFD740"/><Run Text="s" Foreground="#69F0AE"/><Run Text="e" Foreground="#40C4FF"/><Run Text=" "/><Run Text="A" Foreground="#FF7043"/><Run Text="I" Foreground="#E040FB"/><Run Text="O" Foreground="#FF4081"/></TextBlock>
+                <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <!-- Additive neon bloom layer behind the title -->
+                    <TextBlock x:Name="AppTitleBloom"
+                               FontFamily="Consolas, Segoe UI"
+                               FontWeight="Bold"
+                               IsHitTestVisible="False"
+                               Opacity="0">
+                        <TextBlock.Effect>
+                            <BlurEffect Radius="8"/>
+                        </TextBlock.Effect><Run Text="P" Foreground="#FF5252"/><Run Text="u" Foreground="#FFAB40"/><Run Text="l" Foreground="#FFEE58"/><Run Text="s" Foreground="#69F0AE"/><Run Text="e" Foreground="#40C4FF"/></TextBlock>
+                    <TextBlock x:Name="AppTitleText"
+                               FontFamily="Consolas, Segoe UI"
+                               FontWeight="Bold">
+                        <TextBlock.Effect>
+                            <DropShadowEffect x:Name="TitleGlow" Color="#FFFFFF"
+                                              BlurRadius="16" ShadowDepth="0" Opacity="0"/>
+                        </TextBlock.Effect><Run Text="P" Foreground="#FF5252"/><Run Text="u" Foreground="#FFAB40"/><Run Text="l" Foreground="#FFEE58"/><Run Text="s" Foreground="#69F0AE"/><Run Text="e" Foreground="#40C4FF"/></TextBlock>
+                </Grid>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                <!-- Tiny mode: each metric inside its own horizontal framed box -->
+                <StackPanel x:Name="TinyBarPanel" Grid.Column="1" Orientation="Horizontal"
+                            VerticalAlignment="Center" HorizontalAlignment="Left"
+                            Margin="8,0,6,0" Visibility="Collapsed">
+                    <Border x:Name="TinyNetBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4DFFFFFF" Background="#18FFFFFF"
+                            PreviewMouseLeftButtonDown="OnNetworkFrameMouseDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path x:Name="TinyDownArrow" Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
+                                  Fill="#388E3C" Stretch="Uniform" Width="11" Height="12"
+                                  VerticalAlignment="Center" Margin="0"/>
+                            <TextBlock x:Name="TinyDownText" Text="0 KB/s" Foreground="#388E3C"
+                                       FontFamily="Consolas, Segoe UI" TextAlignment="Left"
+                                       VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <Path x:Name="TinyUpArrow" Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
+                                  Fill="#1976D2" Stretch="Uniform" Width="11" Height="12"
+                                  VerticalAlignment="Center" Margin="0"/>
+                            <TextBlock x:Name="TinyUpText" Text="0 KB/s" Foreground="#1976D2"
+                                       FontFamily="Consolas, Segoe UI" TextAlignment="Left"
+                                       VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock x:Name="TinyPingText" Text="" Foreground="#FFD54F"
+                                       FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                                       VerticalAlignment="Center" Margin="0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="TinyCpuBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4DEF5350" Background="#18EF5350"
+                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TinyCpuLabel" Text="CPU" Foreground="#EF5350" Opacity="0.85"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TinyCpuText" Text="—" Foreground="#EF5350"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       TextAlignment="Right" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="TinyRamBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4D42A5F5" Background="#1842A5F5"
+                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TinyRamLabel" Text="RAM" Foreground="#42A5F5" Opacity="0.85"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TinyRamText" Text="—" Foreground="#42A5F5"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       TextAlignment="Right" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="TinyGpuBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4D66BB6A" Background="#1866BB6A"
+                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TinyGpuLabel" Text="GPU" Foreground="#66BB6A" Opacity="0.85"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,3,0"/>
+                            <TextBlock x:Name="TinyGpuText" Text="—" Foreground="#66BB6A"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       TextAlignment="Right" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="TinyDiskBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4DFFA726" Background="#18FFA726"
+                            PreviewMouseLeftButtonDown="OnDiskFrameMouseDown">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="TinyDiskReadLabel" Text="R" Foreground="#388E3C"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,2,0"/>
+                            <TextBlock x:Name="TinyDiskReadText" Text="0.0 MB/s" Foreground="#388E3C"
+                                       FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                                       VerticalAlignment="Center" Margin="0"/>
+                            <Border Width="1" Background="#55FFA726"
+                                    Margin="5,2,5,2" VerticalAlignment="Stretch"/>
+                            <TextBlock x:Name="TinyDiskWriteLabel" Text="W" Foreground="#1976D2"
+                                       FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" Margin="0,0,2,0"/>
+                            <TextBlock x:Name="TinyDiskWriteText" Text="0.0 MB/s" Foreground="#1976D2"
+                                       FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="TinyWeatherBox" Style="{StaticResource TinyBox}"
+                            BorderBrush="#4DBA68C8" Background="#18BA68C8" Margin="0">
+                        <TextBlock x:Name="TinyWeatherText" Text="—" Foreground="#CE93D8"
+                                   FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                                   TextAlignment="Right" VerticalAlignment="Center"/>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
                             HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="UpdateBadgeButton"
                             Style="{StaticResource HeaderIconButton}"
@@ -142,26 +279,18 @@
                                        FontWeight="Bold" FontFamily="Consolas, Segoe UI"/>
                         </Border>
                     </Button>
-                    <Button x:Name="MiniModeButton"
+                    <Button x:Name="SizeModeButton"
                             Style="{StaticResource HeaderIconButton}"
-                            ToolTip="Toggle single-line mini mode"
-                            Click="OnMiniModeClick"
-                            Margin="0,0,3,0">
-                        <Border x:Name="MiniModeBadge" CornerRadius="3" BorderThickness="1"
+                            ToolTip="Size mode (Normal / Mini / Tiny)"
+                            Click="OnSizeModeClick"
+                            Margin="0,0,2,0">
+                        <Border x:Name="SizeModeBadge" CornerRadius="3" BorderThickness="1"
                                 BorderBrush="#66E8EAF6" Background="#16FFFFFF"
-                                Padding="4,0">
-                            <TextBlock x:Name="MiniModeLabel" Text="Mini"
+                                Padding="5,0">
+                            <TextBlock x:Name="SizeModeLabel" Text="Normal ▾"
                                        Foreground="#E8EAF6" FontSize="11"
                                        FontWeight="SemiBold" FontFamily="Consolas, Segoe UI"/>
                         </Border>
-                    </Button>
-                    <Button x:Name="SettingsIconButton"
-                            Style="{StaticResource HeaderIconButton}"
-                            ToolTip="Settings"
-                            Click="OnSettingsIconClick"
-                            Margin="0,0,2,0">
-                        <Path Width="13" Height="13" Stretch="Uniform" Fill="#E8EAF6"
-                              Data="M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.67 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 L10.08,2.4 C9.84,2.4 9.65,2.57 9.61,2.81 L9.25,5.35 C8.66,5.59 8.12,5.92 7.63,6.29 L5.24,5.33 C5.02,5.25 4.77,5.33 4.65,5.55 L2.74,8.87 C2.62,9.08 2.66,9.34 2.86,9.48 L4.89,11.06 C4.84,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.65,21.43 9.84,21.6 10.08,21.6 L13.92,21.6 C14.16,21.6 14.36,21.43 14.39,21.19 L14.75,18.65 C15.34,18.41 15.88,18.09 16.37,17.71 L18.76,18.67 C18.98,18.75 19.23,18.67 19.35,18.45 L21.27,15.13 C21.39,14.91 21.34,14.66 21.15,14.52 L19.14,12.94 Z M12,15.6 C10.02,15.6 8.4,13.98 8.4,12 C8.4,10.02 10.02,8.4 12,8.4 C13.98,8.4 15.6,10.02 15.6,12 C15.6,13.98 13.98,15.6 12,15.6 Z"/>
                     </Button>
                     <Button x:Name="MenuIconButton"
                             Style="{StaticResource HeaderIconButton}"
@@ -203,16 +332,16 @@
                            FontWeight="SemiBold"/>
             </Border>
 
-            <!-- Ping (Yellow): pinned left-middle directly under NETWORK header -->
+            <!-- Ping (Yellow): centered directly under NETWORK header -->
             <StackPanel x:Name="PingPanel" Grid.Row="1" Grid.Column="0"
-                        HorizontalAlignment="Left" VerticalAlignment="Center"
-                        Margin="2,3,8,10" Visibility="Collapsed">
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Margin="0,3,6,10" Visibility="Collapsed">
                 <TextBlock x:Name="PingHeader" Text="Ping" Opacity="0.85"
                            Foreground="#FFD54F" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"/>
                 <TextBlock x:Name="PingText" Text=""
                            Foreground="#FFD54F" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"/>
             </StackPanel>
 
             <!-- Right column: speeds top-right, usage / per-app / graph below -->
@@ -235,10 +364,11 @@
                           Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
                           Fill="#388E3C" Stretch="Uniform"
                           Width="14" Height="15"
-                          VerticalAlignment="Center" Margin="0,0,4,0"/>
+                          VerticalAlignment="Center" Margin="0,0,3,0"/>
                     <TextBlock x:Name="DownText" Grid.Row="0" Grid.Column="1"
                                Text="0.00 Mbps" Foreground="#388E3C"
                                FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Right"/>
 
@@ -247,10 +377,11 @@
                           Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
                           Fill="#1976D2" Stretch="Uniform"
                           Width="14" Height="15"
-                          VerticalAlignment="Center" Margin="0,0,4,0"/>
+                          VerticalAlignment="Center" Margin="0,0,3,0"/>
                     <TextBlock x:Name="UpText" Grid.Row="1" Grid.Column="1"
                                Text="0.00 Mbps" Foreground="#1976D2"
                                FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Right"/>
                 </Grid>
@@ -266,12 +397,14 @@
                           Fill="#388E3C" Stretch="Uniform" Width="14" Height="15"
                           VerticalAlignment="Center" Margin="0,0,3,0"/>
                     <TextBlock x:Name="CDownText" Text="0.00 Mbps" Foreground="#388E3C"
-                               FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
                     <Path x:Name="CUpArrow" Data="M 5,17 H 11 V 9 H 16 L 8,0 L 0,9 H 5 Z"
                           Fill="#1976D2" Stretch="Uniform" Width="14" Height="15"
                           VerticalAlignment="Center" Margin="8,0,3,0"/>
                     <TextBlock x:Name="CUpText" Text="0.00 Mbps" Foreground="#1976D2"
-                               FontFamily="Consolas, Segoe UI" VerticalAlignment="Center"/>
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <TextBlock x:Name="InfoText" Text=""
@@ -325,8 +458,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
-                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,6,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,4,0"
                             BorderBrush="#99EF5350" Background="#22EF5350">
                         <TextBlock x:Name="CpuHeader" Text="CPU"
                                    Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
@@ -334,22 +467,31 @@
                     </Border>
                     <TextBlock x:Name="CpuText" Text="—"
                                Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                               FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
                     <TextBlock x:Name="CpuTempText" Text="" Visibility="Collapsed"
-                               Foreground="#EF5350" Opacity="0.85"
-                               FontFamily="Consolas, Segoe UI"
-                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                               Foreground="#FFD54F" Opacity="0.95"
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
                             HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <!-- Live CPU GHz: top-right in both Normal and Mini modes -->
+                    <TextBlock x:Name="CpuGhzText" Text=""
+                               Foreground="#EF5350" Opacity="0.9"
+                               FontFamily="Consolas, Segoe UI"
+                               TextAlignment="Right" HorizontalAlignment="Right"/>
                     <StackPanel x:Name="CpuTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="CpuTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <TextBlock x:Name="CpuTopText" Text="—" Opacity="0.92"
                                    Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                                   TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    VerticalAlignment="Center"/>
+                        <TextBlock x:Name="CpuTopValText" Text="" Opacity="0.92"
+                                   Foreground="#EF5350" FontFamily="Consolas, Segoe UI"
+                                   TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,0,0"/>
                     </StackPanel>
                     <Canvas x:Name="CpuGraph" Height="14" Width="56" Margin="0,2,0,0"
                             Visibility="Collapsed" ClipToBounds="True"
@@ -381,8 +523,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
-                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,6,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,4,0"
                             BorderBrush="#9942A5F5" Background="#2242A5F5">
                         <TextBlock x:Name="RamHeader" Text="RAM"
                                    Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
@@ -390,21 +532,25 @@
                     </Border>
                     <TextBlock x:Name="RamPercentText" Text="—"
                                Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                               FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
                             HorizontalAlignment="Right" VerticalAlignment="Top">
                     <TextBlock x:Name="RamText" Text="—"
                                Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Right"/>
+                               TextAlignment="Right" HorizontalAlignment="Right"/>
                     <StackPanel x:Name="RamTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="RamTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <TextBlock x:Name="RamTopText" Text="—" Opacity="0.92"
                                    Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                                   TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RamTopValText" Text="" Opacity="0.92"
+                                   Foreground="#42A5F5" FontFamily="Consolas, Segoe UI"
+                                   TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,0,0"/>
                     </StackPanel>
                     <Canvas x:Name="RamGraph" Height="14" Width="56" Margin="0,2,0,0"
                             Visibility="Collapsed" ClipToBounds="True"
@@ -436,8 +582,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
-                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,6,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,4,0"
                             BorderBrush="#9966BB6A" Background="#2266BB6A">
                         <TextBlock x:Name="GpuHeader" Text="GPU"
                                    Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
@@ -445,31 +591,35 @@
                     </Border>
                     <TextBlock x:Name="GpuText" Text="—"
                                Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
-                               FontWeight="SemiBold" VerticalAlignment="Center"/>
+                               FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
                     <TextBlock x:Name="GpuTempText" Text="" Visibility="Collapsed"
-                               Foreground="#66BB6A" Opacity="0.88"
-                               FontFamily="Consolas, Segoe UI"
-                               VerticalAlignment="Center" Margin="6,0,0,0"/>
+                               Foreground="#FFD54F" Opacity="0.95"
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </StackPanel>
 
                 <TextBlock x:Name="GpuNameText" Grid.Row="1" Grid.Column="0" Text=""
                            Foreground="#66BB6A" Opacity="0.9"
                            FontFamily="Consolas, Segoe UI"
                            HorizontalAlignment="Left" VerticalAlignment="Center"
-                           Margin="2,3,8,10"/>
+                           Margin="2,3,6,10"/>
 
                 <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
                             HorizontalAlignment="Right" VerticalAlignment="Top">
                     <TextBlock x:Name="GpuVramText" Text="" Visibility="Collapsed"
                                Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Right"/>
+                               TextAlignment="Right" HorizontalAlignment="Right"/>
                     <StackPanel x:Name="GpuTopRow" Orientation="Horizontal" HorizontalAlignment="Right">
                         <TextBlock x:Name="GpuTopLabel" Text="Top:" Opacity="0.62"
                                    Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
                                    VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <TextBlock x:Name="GpuTopText" Text="—" Opacity="0.92"
                                    Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                                   TextTrimming="CharacterEllipsis" TextAlignment="Left"
                                    VerticalAlignment="Center"/>
+                        <TextBlock x:Name="GpuTopValText" Text="" Opacity="0.92"
+                                   Foreground="#66BB6A" FontFamily="Consolas, Segoe UI"
+                                   TextAlignment="Right" VerticalAlignment="Center" Margin="4,0,0,0"/>
                     </StackPanel>
                     <Canvas x:Name="GpuGraph" Height="14" Width="56" Margin="0,2,0,0"
                             Visibility="Collapsed" ClipToBounds="True"
@@ -497,6 +647,7 @@
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
@@ -507,8 +658,9 @@
                                FontWeight="SemiBold"/>
                 </Border>
 
-                <!-- Normal 2-row fixed-label rates -->
-                <Grid x:Name="DiskRatesGrid" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <!-- Normal mode: 2-row Read/Write below DISK header on the left (1-space gap) -->
+                <Grid x:Name="DiskRatesGrid" Grid.Row="1" Grid.Column="0"
+                      HorizontalAlignment="Left" VerticalAlignment="Top" Margin="2,2,0,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -520,7 +672,7 @@
 
                     <TextBlock x:Name="DiskReadLabel" Grid.Row="0" Grid.Column="0" Text="Read"
                                Foreground="#388E3C" Opacity="0.9"
-                               FontFamily="Consolas, Segoe UI" Margin="0,0,6,0"
+                               FontFamily="Consolas, Segoe UI" Margin="0,0,4,0"
                                HorizontalAlignment="Left"/>
                     <TextBlock x:Name="DiskReadText" Grid.Row="0" Grid.Column="1" Text="—"
                                Foreground="#388E3C" FontFamily="Consolas, Segoe UI"
@@ -528,29 +680,44 @@
 
                     <TextBlock x:Name="DiskWriteLabel" Grid.Row="1" Grid.Column="0" Text="Write"
                                Foreground="#1976D2" Opacity="0.9"
-                               FontFamily="Consolas, Segoe UI" Margin="0,0,6,0"
+                               FontFamily="Consolas, Segoe UI" Margin="0,0,4,0"
                                HorizontalAlignment="Left"/>
                     <TextBlock x:Name="DiskWriteText" Grid.Row="1" Grid.Column="1" Text="—"
                                Foreground="#1976D2" FontFamily="Consolas, Segoe UI"
                                TextAlignment="Right" HorizontalAlignment="Right"/>
                 </Grid>
 
-                <!-- Mini single-line Read / Write rates -->
-                <StackPanel x:Name="DiskMiniPanel" Grid.Row="0" Grid.Column="1"
+                <!-- Subtle vertical divider between Read/Write and drive capacities -->
+                <Border x:Name="DiskDivider" Grid.Row="1" Grid.Column="1"
+                        Width="1" Background="#55FFA726"
+                        Margin="8,3,8,10" VerticalAlignment="Stretch"/>
+
+                <!-- Mini mode: single-line fixed-width R / W on the right -->
+                <StackPanel x:Name="DiskMiniPanel" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
                             Orientation="Horizontal" HorizontalAlignment="Right"
                             VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock x:Name="DiskMiniReadText" Text="R —" Foreground="#388E3C"
-                               FontFamily="Consolas, Segoe UI" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="DiskMiniWriteText" Text="W —" Foreground="#1976D2"
-                               FontFamily="Consolas, Segoe UI"/>
+                    <TextBlock x:Name="DiskMiniReadLabel" Text="R" Foreground="#388E3C"
+                               FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,2,0"/>
+                    <TextBlock x:Name="DiskMiniReadText" Text="0 KB/s" Foreground="#388E3C"
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock x:Name="DiskMiniWriteLabel" Text="W" Foreground="#1976D2"
+                               FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="0,0,2,0"/>
+                    <TextBlock x:Name="DiskMiniWriteText" Text="0 KB/s" Foreground="#1976D2"
+                               FontFamily="Consolas, Segoe UI" TextAlignment="Right"
+                               VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <TextBlock x:Name="DiskSpaceText" Grid.Row="1" Grid.ColumnSpan="2" Text=""
-                           Foreground="#FFA726" Opacity="0.85"
+                <!-- Normal mode: C: and D: aligned on the same rows as Read/Write on the right -->
+                <TextBlock x:Name="DiskSpaceText" Grid.Row="1" Grid.Column="2" Text=""
+                           Foreground="#FFA726" Opacity="0.88"
                            FontFamily="Consolas, Segoe UI" TextAlignment="Left"
-                           HorizontalAlignment="Right" Margin="0,2,0,0"/>
+                           HorizontalAlignment="Right" VerticalAlignment="Top"
+                           Margin="0,2,0,0"/>
 
-                <Border x:Name="DiskGrip" Style="{StaticResource FrameGrip}" Tag="Disk"
+                <Border x:Name="DiskGrip" Grid.ColumnSpan="3" Style="{StaticResource FrameGrip}" Tag="Disk"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#FFA726"/>
@@ -569,51 +736,59 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal"
-                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,8,0">
-                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,6,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,0,6,0">
+                    <Border Style="{StaticResource HeaderBadge}" Margin="0,0,4,0"
                             BorderBrush="#99BA68C8" Background="#22BA68C8">
                         <TextBlock x:Name="WeatherHeader" Text="WEATHER"
                                    Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
                                    FontWeight="SemiBold"/>
                     </Border>
+                    <!-- Mini mode: temperature sits left, right next to WEATHER -->
                     <TextBlock x:Name="WeatherMiniTempText" Text="—" Visibility="Collapsed"
                                Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 
+                <!-- Normal mode: temperature centered directly under WEATHER header -->
                 <TextBlock x:Name="WeatherTempText" Grid.Row="1" Grid.Column="0" Text="—"
                            Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
-                           FontWeight="SemiBold" HorizontalAlignment="Left"
-                           VerticalAlignment="Center" Margin="2,3,8,10"/>
+                           FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
+                           VerticalAlignment="Center" Margin="0,3,6,10"/>
 
-                <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
-                            HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <TextBlock x:Name="WeatherRangeText" Opacity="0.95"
-                               FontFamily="Consolas, Segoe UI"
-                               HorizontalAlignment="Right"><Run x:Name="WeatherHighRun" Text="—" Foreground="#EF5350"/><Run Text="  "/><Run x:Name="WeatherLowRun" Text="" Foreground="#42A5F5"/></TextBlock>
-                    <StackPanel x:Name="WeatherCityRow" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
-                        <TextBlock x:Name="WeatherCityText" Text="" Opacity="0.85"
-                                   Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
-                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <RadioButton x:Name="WeatherFahrenheitRadio" GroupName="WeatherUnit"
-                                     Content="°F" Foreground="#CE93D8" Opacity="0.9"
-                                     FontFamily="Consolas, Segoe UI" Margin="0,0,4,0"
-                                     VerticalContentAlignment="Center"
-                                     ToolTip="Show temperatures in Fahrenheit"
-                                     Checked="OnWeatherUnitChecked"/>
-                        <RadioButton x:Name="WeatherCelsiusRadio" GroupName="WeatherUnit"
-                                     Content="°C" Foreground="#CE93D8" Opacity="0.9"
-                                     FontFamily="Consolas, Segoe UI"
-                                     VerticalContentAlignment="Center"
-                                     ToolTip="Show temperatures in Celsius"
-                                     Checked="OnWeatherUnitChecked"/>
-                    </StackPanel>
+                <!-- Normal mode: City top-center, H/L bottom-center/right -->
+                <TextBlock x:Name="WeatherCityText" Grid.Row="0" Grid.Column="1" Text="" Opacity="0.88"
+                           Foreground="#CE93D8" FontFamily="Consolas, Segoe UI"
+                           HorizontalAlignment="Center" TextAlignment="Center"
+                           VerticalAlignment="Center" Margin="4,0,6,0"/>
+
+                <TextBlock x:Name="WeatherRangeText" Grid.Row="1" Grid.Column="1" Opacity="0.95"
+                           FontFamily="Consolas, Segoe UI"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Margin="4,2,6,0"><Run x:Name="WeatherHighRun" Text="—" Foreground="#EF5350"/><Run Text="  "/><Run x:Name="WeatherLowRun" Text="" Foreground="#42A5F5"/></TextBlock>
+
+                <!-- Far-right unit picker: °F on top, °C below in Normal; horizontal in Mini -->
+                <StackPanel x:Name="WeatherUnitStack" Grid.Row="0" Grid.RowSpan="2" Grid.Column="2"
+                            Orientation="Vertical" VerticalAlignment="Center"
+                            HorizontalAlignment="Right">
+                    <RadioButton x:Name="WeatherFahrenheitRadio" GroupName="WeatherUnit"
+                                 Style="{StaticResource LeftLabelRadio}"
+                                 Content="°F" Foreground="#CE93D8" Opacity="0.92"
+                                 FontFamily="Consolas, Segoe UI" Margin="0,0,0,3"
+                                 ToolTip="Show temperatures in Fahrenheit"
+                                 Checked="OnWeatherUnitChecked"/>
+                    <RadioButton x:Name="WeatherCelsiusRadio" GroupName="WeatherUnit"
+                                 Style="{StaticResource LeftLabelRadio}"
+                                 Content="°C" Foreground="#CE93D8" Opacity="0.92"
+                                 FontFamily="Consolas, Segoe UI"
+                                 ToolTip="Show temperatures in Celsius"
+                                 Checked="OnWeatherUnitChecked"/>
                 </StackPanel>
 
-                <Border x:Name="WeatherGrip" Style="{StaticResource FrameGrip}" Tag="Weather"
+                <Border x:Name="WeatherGrip" Grid.ColumnSpan="3" Style="{StaticResource FrameGrip}" Tag="Weather"
                         MouseLeftButtonDown="OnGripDown" MouseMove="OnGripMove"
                         MouseLeftButtonUp="OnGripUp">
                     <Path Data="{StaticResource GripDots}" Fill="#CE93D8"/>

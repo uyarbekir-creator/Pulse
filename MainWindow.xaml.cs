@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -283,21 +283,27 @@ public partial class MainWindow : Window
 
         string down;
         string up;
+        string downInt;
+        string upInt;
         if (!_monitor.HasNetwork)
         {
-            down = "—";
-            up = "—";
+            down = downInt = "—";
+            up = upInt = "—";
         }
         else
         {
             down = SpeedMonitor.Format(_monitor.DownloadBytesPerSec, _settings.Unit);
             up = SpeedMonitor.Format(_monitor.UploadBytesPerSec, _settings.Unit);
+            downInt = SpeedMonitor.FormatInteger(_monitor.DownloadBytesPerSec, _settings.Unit);
+            upInt = SpeedMonitor.FormatInteger(_monitor.UploadBytesPerSec, _settings.Unit);
         }
 
         DownText.Text = down;
         UpText.Text = up;
         CDownText.Text = down;
         CUpText.Text = up;
+        TinyDownText.Text = downInt;
+        TinyUpText.Text = upInt;
 
         _history.Record(_monitor.DownloadBytesPerSec, _monitor.UploadBytesPerSec, _pingMs);
         _geiger.SetRate(_monitor.DownloadBytesPerSec + _monitor.UploadBytesPerSec);
@@ -330,17 +336,21 @@ public partial class MainWindow : Window
 
     private void UpdateInfoLine()
     {
-        bool mini = _settings.MiniMode;
-        PingPanel.Visibility = (!mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
-        CMiniPingText.Visibility = (mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        bool mini = _settings.ViewMode == ViewMode.Mini;
+        bool tiny = _settings.ViewMode == ViewMode.Tiny;
+        PingPanel.Visibility = (!tiny && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        PingHeader.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
+        CMiniPingText.Visibility = Visibility.Collapsed;
+        TinyPingText.Visibility = _settings.ShowPing ? Visibility.Visible : Visibility.Collapsed;
+
         if (_settings.ShowPing)
         {
             string ping = _pingMs.HasValue ? $"{_pingMs} ms" : "— ms";
             PingText.Text = ping;
-            CMiniPingText.Text = ping;
+            TinyPingText.Text = ping;
         }
 
-        if (mini)
+        if (mini || tiny)
         {
             InfoText.Visibility = Visibility.Collapsed;
             return;
@@ -421,6 +431,7 @@ public partial class MainWindow : Window
         {
             WeatherTempText.Text = "—";
             WeatherMiniTempText.Text = "—";
+            TinyWeatherText.Text = "—";
             WeatherHighRun.Text = "—";
             WeatherLowRun.Text = "";
             WeatherCityText.Text = "";
@@ -431,6 +442,7 @@ public partial class MainWindow : Window
         string tempStr = $"{_weather.CurrentTemp:0}{degree}";
         WeatherTempText.Text = tempStr;
         WeatherMiniTempText.Text = tempStr;
+        TinyWeatherText.Text = tempStr;
         WeatherHighRun.Text = $"H {_weather.HighTemp:0}°";
         WeatherLowRun.Text = $"L {_weather.LowTemp:0}°";
         WeatherCityText.Text = Truncate(_weather.City, 14);
@@ -482,11 +494,16 @@ public partial class MainWindow : Window
             ? 100.0 * _sysMonitor.RamUsedBytes / _sysMonitor.RamTotalBytes
             : 0;
         double gpuPct = _sysMonitor.GpuAvailable ? _sysMonitor.GpuPercent : 0;
+        bool mini = _settings.ViewMode == ViewMode.Mini;
+        bool normal = _settings.ViewMode == ViewMode.Normal;
 
         if (_settings.ShowCpu)
         {
-            CpuText.Text = $"{_sysMonitor.CpuPercent:0}%";
-            if (_sysMonitor.CpuTempC.HasValue)
+            string cpuPctStr = $"{_sysMonitor.CpuPercent:0}%";
+            CpuText.Text = cpuPctStr;
+            TinyCpuText.Text = cpuPctStr;
+            CpuGhzText.Text = _sysMonitor.CpuGhz > 0 ? $"{_sysMonitor.CpuGhz:0.00} GHz" : "";
+            if (normal && _sysMonitor.CpuTempC.HasValue)
             {
                 CpuTempText.Text = $"{_sysMonitor.CpuTempC.Value:0}°C";
                 CpuTempText.Visibility = Visibility.Visible;
@@ -495,9 +512,17 @@ public partial class MainWindow : Window
             {
                 CpuTempText.Visibility = Visibility.Collapsed;
             }
-            CpuTopText.Text = _sysMonitor.TopCpuProcessName.Length > 0
-                ? $"{Truncate(_sysMonitor.TopCpuProcessName, 12)} {_sysMonitor.TopCpuProcessPercent:0}%"
-                : "—";
+
+            if (_sysMonitor.TopCpuProcessName.Length > 0)
+            {
+                CpuTopText.Text = Truncate(_sysMonitor.TopCpuProcessName, 10);
+                CpuTopValText.Text = $"{_sysMonitor.TopCpuProcessPercent:0}%";
+            }
+            else
+            {
+                CpuTopText.Text = "—";
+                CpuTopValText.Text = "";
+            }
         }
 
         const double bytesPerGb = 1024.0 * 1024.0 * 1024.0;
@@ -506,18 +531,30 @@ public partial class MainWindow : Window
         {
             double ramUsedGb = _sysMonitor.RamUsedBytes / bytesPerGb;
             double ramTotalGb = _sysMonitor.RamTotalBytes / bytesPerGb;
-            RamPercentText.Text = $"{ramPct:0}%";
+            string ramPctStr = $"{ramPct:0}%";
+            RamPercentText.Text = ramPctStr;
+            TinyRamText.Text = ramPctStr;
             RamText.Text = $"{ramUsedGb:0.0}/{ramTotalGb:0.0} GB";
-            RamTopText.Text = _sysMonitor.TopRamProcessName.Length > 0
-                ? $"{Truncate(_sysMonitor.TopRamProcessName, 12)} {UsageTracker.FormatBytes(_sysMonitor.TopRamProcessBytes)}"
-                : "—";
+            if (_sysMonitor.TopRamProcessName.Length > 0)
+            {
+                RamTopText.Text = Truncate(_sysMonitor.TopRamProcessName, 10);
+                RamTopValText.Text = UsageTracker.FormatBytes(_sysMonitor.TopRamProcessBytes);
+            }
+            else
+            {
+                RamTopText.Text = "—";
+                RamTopValText.Text = "";
+            }
         }
 
         if (_settings.ShowGpu)
         {
             GpuNameText.Text = _sysMonitor.ActiveGpuShortName;
-            GpuText.Text = _sysMonitor.GpuAvailable ? $"{gpuPct:0}%" : "—";
-            if (_sysMonitor.GpuTempC.HasValue)
+            string gpuStr = _sysMonitor.GpuAvailable ? $"{gpuPct:0}%" : "—";
+            GpuText.Text = gpuStr;
+            TinyGpuText.Text = gpuStr;
+            // GPU temperature is shown only in Normal mode (hidden in Mini & Tiny).
+            if (normal && _sysMonitor.GpuTempC.HasValue)
             {
                 GpuTempText.Text = $"{_sysMonitor.GpuTempC.Value:0}°C";
                 GpuTempText.Visibility = Visibility.Visible;
@@ -537,25 +574,34 @@ public partial class MainWindow : Window
             {
                 GpuVramText.Visibility = Visibility.Collapsed;
             }
-            GpuTopText.Text = _sysMonitor.TopGpuProcessName.Length > 0
-                ? $"{Truncate(_sysMonitor.TopGpuProcessName, 12)} {_sysMonitor.TopGpuProcessPercent:0}%"
-                : "—";
+            if (_sysMonitor.TopGpuProcessName.Length > 0)
+            {
+                GpuTopText.Text = Truncate(_sysMonitor.TopGpuProcessName, 10);
+                GpuTopValText.Text = $"{_sysMonitor.TopGpuProcessPercent:0}%";
+            }
+            else
+            {
+                GpuTopText.Text = "—";
+                GpuTopValText.Text = "";
+            }
         }
 
         if (_settings.ShowDisk)
         {
-            string readStr = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskReadBytesPerSec)}/s";
-            string writeStr = $"{UsageTracker.FormatBytes((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
-            DiskReadText.Text = readStr;
-            DiskWriteText.Text = writeStr;
-            DiskMiniReadText.Text = $"R {readStr}";
-            DiskMiniWriteText.Text = $"W {writeStr}";
+            string readInt = $"{UsageTracker.FormatBytesInteger((long)_sysMonitor.DiskReadBytesPerSec)}/s";
+            string writeInt = $"{UsageTracker.FormatBytesInteger((long)_sysMonitor.DiskWriteBytesPerSec)}/s";
+            DiskReadText.Text = UsageTracker.FormatDiskNormal((long)_sysMonitor.DiskReadBytesPerSec);
+            DiskWriteText.Text = UsageTracker.FormatDiskNormal((long)_sysMonitor.DiskWriteBytesPerSec);
+            DiskMiniReadText.Text = readInt;
+            DiskMiniWriteText.Text = writeInt;
+            TinyDiskReadText.Text = UsageTracker.FormatDiskTinyMb(_sysMonitor.DiskReadBytesPerSec);
+            TinyDiskWriteText.Text = UsageTracker.FormatDiskTinyMb(_sysMonitor.DiskWriteBytesPerSec);
             DiskSpaceText.Text = string.Join("\n", _sysMonitor.DriveSpaces.Select(d =>
             {
                 double usedGb = d.UsedBytes / bytesPerGb;
                 double totalGb = d.TotalBytes / bytesPerGb;
                 double pct = d.TotalBytes > 0 ? 100.0 * d.UsedBytes / d.TotalBytes : 0;
-                return $"{d.Letter} {usedGb:0}/{totalGb:0} GB ({pct:0}%)";
+                return $"{d.Letter}{usedGb:0}/{totalGb:0} GB({pct:0}%)";
             }));
         }
 
@@ -596,6 +642,7 @@ public partial class MainWindow : Window
     private bool _relayoutPending;
     private bool _boundsPending;
     private string _lastVisibilitySignature = "";
+    private double _lastEqualizedWidth;
 
     private void InitFrames()
     {
@@ -609,11 +656,19 @@ public partial class MainWindow : Window
             ["Weather"] = WeatherPanel,
         };
 
-        // Content-driven size changes (drive list growing a line, font change)
-        // must re-fit the window. Bounds only — a full relayout here would
-        // recurse, since relayout itself resizes frames.
+        // Content-driven size changes (drive list growing a line or widening,
+        // font change) must re-fit the window. Trigger a full relayout only
+        // when a frame actually exceeds the current equalized width, so it
+        // never recurses.
         foreach (var frame in _frames.Values)
-            frame.SizeChanged += (_, _) => RequestBoundsUpdate();
+            frame.SizeChanged += (_, e) =>
+            {
+                if (_inRelayout) return;
+                if (e.WidthChanged && frame.ActualWidth > _lastEqualizedWidth + 0.5)
+                    RequestRelayout();
+                else
+                    RequestBoundsUpdate();
+            };
     }
 
     // ---------------------------------------------------------- Nocturne skin
@@ -642,6 +697,14 @@ public partial class MainWindow : Window
             frame.Background = surface;
             frame.BorderBrush = NocturneHairline;
             frame.CornerRadius = new CornerRadius(radius);
+        }
+
+        double tinyRadius = 5 * _settings.ScaleFactor;
+        foreach (var box in new[] { TinyNetBox, TinyCpuBox, TinyRamBox, TinyGpuBox, TinyDiskBox, TinyWeatherBox })
+        {
+            box.Background = surface;
+            box.BorderBrush = NocturneHairline;
+            box.CornerRadius = new CornerRadius(tinyRadius);
         }
     }
 
@@ -747,6 +810,7 @@ public partial class MainWindow : Window
         if (widest <= 0)
             return;
 
+        _lastEqualizedWidth = widest;
         foreach (var frame in _frames.Values)
             frame.MinWidth = widest;
         FrameCanvas.UpdateLayout();
@@ -1070,6 +1134,14 @@ public partial class MainWindow : Window
         _ => "9999 Mbps",
     };
 
+    /// <summary>Longest string SpeedMonitor.FormatInteger can plausibly produce for Tiny mode.</summary>
+    private static string WidestIntegerSpeedSample(SpeedUnit unit) => unit switch
+    {
+        SpeedUnit.MBps => "999 MB/s",
+        SpeedUnit.Auto => "999 Kbps",
+        _ => "9999 Mbps",
+    };
+
     // ------------------------------------------------------------- Settings
 
     private void ApplySettings()
@@ -1079,19 +1151,34 @@ public partial class MainWindow : Window
         // fully readable even when the background is slid down to 0%.
         ApplyTopmost();
 
-        bool mini = _settings.MiniMode;
-        bool compact = _settings.CompactLayout || mini;
+        ViewMode mode = _settings.ViewMode;
+        bool mini = mode == ViewMode.Mini;
+        bool tiny = mode == ViewMode.Tiny;
+
+        // In Mini mode, Network stays 2-row StackedPanel so the whole widget stays narrow.
+        bool compact = !mini && _settings.CompactLayout;
         StackedPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         CompactPanel.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
 
-        // Visual feedback on the Mini toggle button in the header bar.
-        MiniModeBadge.Background = new Media.SolidColorBrush(
-            mini ? Media.Color.FromArgb(0x45, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
-        MiniModeBadge.BorderBrush = new Media.SolidColorBrush(
-            mini ? Media.Color.FromArgb(0xCC, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x66, 0xE8, 0xEA, 0xF6));
+        // Tiny mode hides the modular frame grid and shows the single-line bar inside the header.
+        FrameCanvas.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
+        ParticleCanvas.Visibility = tiny ? Visibility.Collapsed : Visibility.Visible;
+        TinyBarPanel.Visibility = tiny ? Visibility.Visible : Visibility.Collapsed;
+        TitleBarGrid.Margin = tiny ? new Thickness(2, 0, 1, 0) : new Thickness(2, 0, 1, 4);
+
+        // Size dropdown button label + subtle active highlight.
+        SizeModeLabel.Text = $"{mode} ▾";
+        bool nonDefault = mode != ViewMode.Normal;
+        SizeModeBadge.Background = new Media.SolidColorBrush(
+            nonDefault ? Media.Color.FromArgb(0x40, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
+        SizeModeBadge.BorderBrush = new Media.SolidColorBrush(
+            nonDefault ? Media.Color.FromArgb(0xCC, 0x40, 0xC4, 0xFF) : Media.Color.FromArgb(0x66, 0xE8, 0xEA, 0xF6));
+        UpdateSizeMenuChecks();
 
         double baseSize = _settings.FontSize * _settings.ScaleFactor;
+        double charW = baseSize * 0.56;
         AppTitleText.FontSize = baseSize + 2;
+        AppTitleBloom.FontSize = baseSize + 2;
         DownText.FontSize = baseSize;
         UpText.FontSize = baseSize;
         CDownText.FontSize = baseSize;
@@ -1127,16 +1214,22 @@ public partial class MainWindow : Window
 
         ApplyTheme();
 
-        double pad = 4 * _settings.ScaleFactor;
+        double pad = (mini || tiny ? 3 : 4) * _settings.ScaleFactor;
         RootBorder.Padding = new Thickness(pad + 1, pad, pad + 1, pad);
-        RootBorder.CornerRadius = new CornerRadius(12 * _settings.ScaleFactor); // --radius-lg
+        RootBorder.CornerRadius = new CornerRadius((tiny ? 9 : 12) * _settings.ScaleFactor);
+
+        Thickness framePad = mini ? new Thickness(4, 2, 4, 2) : new Thickness(6, 4, 6, 4);
+        foreach (var frame in _frames.Values)
+            frame.Padding = framePad;
 
         GraphCanvas.Width = 115 * _settings.ScaleFactor;
         GraphCanvas.Height = 20 * _settings.ScaleFactor;
-        GraphCanvas.Visibility = (!mini && _settings.ShowGraph) ? Visibility.Visible : Visibility.Collapsed;
-        PingPanel.Visibility = (!mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
-        CMiniPingText.Visibility = (mini && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
-        InfoText.Visibility = (!mini && _settings.ShowUsage) ? Visibility.Visible : Visibility.Collapsed;
+        GraphCanvas.Visibility = (!mini && !tiny && _settings.ShowGraph) ? Visibility.Visible : Visibility.Collapsed;
+        PingPanel.Visibility = (!tiny && _settings.ShowPing) ? Visibility.Visible : Visibility.Collapsed;
+        PingHeader.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
+        PingPanel.Margin = mini ? new Thickness(0, 1, 4, 0) : new Thickness(0, 3, 6, 10);
+        CMiniPingText.Visibility = Visibility.Collapsed;
+        InfoText.Visibility = (!mini && !tiny && _settings.ShowUsage) ? Visibility.Visible : Visibility.Collapsed;
 
         // AIO system monitor. Per-frame visibility is refreshed every tick in
         // UpdateSystemStats, this only handles sizing/theming/backend.
@@ -1145,29 +1238,62 @@ public partial class MainWindow : Window
         GpuNameText.Text = _sysMonitor.ActiveGpuShortName;
         foreach (var tb in new[]
                  {
-                     CpuText, CpuTempText, CpuTopText, RamPercentText, RamText, RamTopText,
-                     GpuNameText, GpuText, GpuTempText, GpuVramText, GpuTopText,
+                     CpuText, CpuTempText, CpuGhzText, CpuTopText, CpuTopValText,
+                     RamPercentText, RamText, RamTopText, RamTopValText,
+                     GpuNameText, GpuText, GpuTempText, GpuVramText, GpuTopText, GpuTopValText,
                      DiskReadLabel, DiskWriteLabel, DiskReadText, DiskWriteText,
-                     DiskMiniReadText, DiskMiniWriteText, DiskSpaceText,
+                     DiskMiniReadLabel, DiskMiniReadText, DiskMiniWriteLabel, DiskMiniWriteText, DiskSpaceText,
                      CpuHeader, RamHeader, GpuHeader, DiskHeader,
                      WeatherHeader, WeatherTempText, WeatherMiniTempText, WeatherRangeText, WeatherCityText
                  })
             tb.FontSize = baseSize;
 
-        // Collapse every box to a single compact line in Mini mode.
+        // Tiny bar font sizing + per-module box visibility
+        double tinySize = Math.Max(11, baseSize * 0.86);
+        double tinyCharW = tinySize * 0.56;
+        TinyDownArrow.Width = TinyUpArrow.Width = tinySize * 0.82;
+        TinyDownArrow.Height = TinyUpArrow.Height = tinySize * 0.88;
+        foreach (var tb in new[]
+                 {
+                     TinyDownText, TinyUpText, TinyPingText,
+                     TinyCpuLabel, TinyCpuText, TinyRamLabel, TinyRamText,
+                     TinyGpuLabel, TinyGpuText,
+                     TinyDiskReadLabel, TinyDiskReadText, TinyDiskWriteLabel, TinyDiskWriteText,
+                     TinyWeatherText
+                 })
+            tb.FontSize = tinySize;
+
+        TinyCpuBox.Visibility = (_settings.ShowSystemStats && _settings.ShowCpu) ? Visibility.Visible : Visibility.Collapsed;
+        TinyRamBox.Visibility = (_settings.ShowSystemStats && _settings.ShowRam) ? Visibility.Visible : Visibility.Collapsed;
+        TinyGpuBox.Visibility = (_settings.ShowSystemStats && _settings.ShowGpu) ? Visibility.Visible : Visibility.Collapsed;
+        TinyDiskBox.Visibility = (_settings.ShowSystemStats && _settings.ShowDisk) ? Visibility.Visible : Visibility.Collapsed;
+        TinyWeatherBox.Visibility = _settings.ShowWeather ? Visibility.Visible : Visibility.Collapsed;
+
+        // Mini mode: narrow cards — CPU shows GHz on right; Disk collapses to 1-line R/W;
+        // Weather shows temp left + horizontal °F/°C right; GPU temp & Weather H/L hidden.
         var fullVis = mini ? Visibility.Collapsed : Visibility.Visible;
         var miniVis = mini ? Visibility.Visible : Visibility.Collapsed;
         CpuSpacerRow.MinHeight = mini ? 0 : 14;
+        CpuGhzText.Visibility = Visibility.Visible;
         CpuTopRow.Visibility = fullVis;
         RamTopRow.Visibility = fullVis;
         GpuNameText.Visibility = fullVis;
         GpuTopRow.Visibility = fullVis;
+        if (mini)
+        {
+            CpuTempText.Visibility = Visibility.Collapsed;
+            GpuTempText.Visibility = Visibility.Collapsed;
+        }
         DiskRatesGrid.Visibility = fullVis;
+        DiskDivider.Visibility = fullVis;
         DiskSpaceText.Visibility = fullVis;
         DiskMiniPanel.Visibility = miniVis;
         WeatherTempText.Visibility = fullVis;
-        WeatherCityRow.Visibility = fullVis;
+        WeatherRangeText.Visibility = fullVis;
+        WeatherCityText.Visibility = fullVis;
         WeatherMiniTempText.Visibility = miniVis;
+        WeatherUnitStack.Orientation = mini ? System.Windows.Controls.Orientation.Horizontal : System.Windows.Controls.Orientation.Vertical;
+        WeatherFahrenheitRadio.Margin = mini ? new Thickness(0, 0, 5, 0) : new Thickness(0, 0, 0, 3);
         NetworkGrip.Visibility = CpuGrip.Visibility = RamGrip.Visibility =
             GpuGrip.Visibility = DiskGrip.Visibility = WeatherGrip.Visibility = fullVis;
 
@@ -1185,18 +1311,35 @@ public partial class MainWindow : Window
         WeatherPanel.Visibility = _settings.ShowWeather ? Visibility.Visible : Visibility.Collapsed;
         SyncWeatherUnitRadios();
 
-        // Reserve fixed width for the value column ("999.9 MB/s") so the
-        // separate Read/Write labels on the left never shift horizontally.
-        double diskRateWidth = "999.9 MB/s".Length * baseSize * 0.56 + 2;
-        DiskReadText.MinWidth = DiskWriteText.MinWidth = diskRateWidth;
+        // Fixed MinWidths across ALL dynamic fields in ALL modes so digits changing NEVER shifts layout.
+        PingText.MinWidth = 6 * charW + 2;
+        CpuText.MinWidth = RamPercentText.MinWidth = GpuText.MinWidth = 4 * charW + 1;
+        CpuTempText.MinWidth = GpuTempText.MinWidth = 4 * charW + 2;
+        CpuGhzText.MinWidth = 8 * charW + 2;
+        RamText.MinWidth = GpuVramText.MinWidth = 12 * charW + 2;
+        WeatherTempText.MinWidth = WeatherMiniTempText.MinWidth = 4 * charW + 2;
+        CpuTopText.MinWidth = RamTopText.MinWidth = GpuTopText.MinWidth = 10 * charW + 2;
+        CpuTopValText.MinWidth = GpuTopValText.MinWidth = 4 * charW + 1;
+        RamTopValText.MinWidth = 8 * charW + 2;
+
+        DiskReadText.MinWidth = DiskWriteText.MinWidth = 9.5 * charW + 2;       // "999.9 MB/s"
+        DiskMiniReadText.MinWidth = DiskMiniWriteText.MinWidth = 8 * charW + 2; // "999 MB/s"
+
+        // Tiny mode locked MinWidths (zero shifting when digits change)
+        double tinySpeedW = WidestIntegerSpeedSample(_settings.Unit).Length * tinyCharW + 1;
+        TinyDownText.MinWidth = TinyUpText.MinWidth = tinySpeedW;
+        TinyPingText.MinWidth = 5.6 * tinyCharW;
+        TinyCpuText.MinWidth = TinyRamText.MinWidth = TinyGpuText.MinWidth = 3.8 * tinyCharW;
+        TinyDiskReadText.MinWidth = TinyDiskWriteText.MinWidth = 8.4 * tinyCharW; // "99.9 MB/s"
+        TinyWeatherText.MinWidth = 4.2 * tinyCharW;
 
         double graphW = 56 * _settings.ScaleFactor;
         double graphH = 14 * _settings.ScaleFactor;
         CpuGraph.Width = RamGraph.Width = GpuGraph.Width = graphW;
         CpuGraph.Height = RamGraph.Height = GpuGraph.Height = graphH;
-        CpuGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowCpuGraph) ? Visibility.Visible : Visibility.Collapsed;
-        RamGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowRamGraph) ? Visibility.Visible : Visibility.Collapsed;
-        GpuGraph.Visibility = (!mini && _settings.ShowSystemStats && _settings.ShowGpuGraph) ? Visibility.Visible : Visibility.Collapsed;
+        CpuGraph.Visibility = (!mini && !tiny && _settings.ShowSystemStats && _settings.ShowCpuGraph) ? Visibility.Visible : Visibility.Collapsed;
+        RamGraph.Visibility = (!mini && !tiny && _settings.ShowSystemStats && _settings.ShowRamGraph) ? Visibility.Visible : Visibility.Collapsed;
+        GpuGraph.Visibility = (!mini && !tiny && _settings.ShowSystemStats && _settings.ShowGpuGraph) ? Visibility.Visible : Visibility.Collapsed;
 
         if (_monitor.AdapterFilterId != _settings.AdapterId)
         {
@@ -1216,7 +1359,7 @@ public partial class MainWindow : Window
             _perApp.Start();
         else
             _perApp.Stop();
-        TopAppPanel.Visibility = (!mini && _settings.PerAppStats) ? Visibility.Visible : Visibility.Collapsed;
+        TopAppPanel.Visibility = (!mini && !tiny && _settings.PerAppStats) ? Visibility.Visible : Visibility.Collapsed;
         if (_settings.TrafficParticles)
         {
             _particleTimer.Start();
@@ -1268,28 +1411,31 @@ public partial class MainWindow : Window
             if (_titlePulseStoryboard == null)
             {
                 var ease = new Media.Animation.SineEase { EasingMode = Media.Animation.EasingMode.EaseInOut };
-                var textAnim = new Media.Animation.DoubleAnimation(0.12, 1.0, TimeSpan.FromSeconds(1.1))
-                {
-                    EasingFunction = ease
-                };
+                var dur = TimeSpan.FromSeconds(2.2);
+
+                // Fades down to 0.02 (nearly dark) and up to 1.0 (full brightness).
+                var textAnim = new Media.Animation.DoubleAnimation(0.02, 1.0, dur) { EasingFunction = ease };
                 Media.Animation.Storyboard.SetTarget(textAnim, AppTitleText);
                 Media.Animation.Storyboard.SetTargetProperty(textAnim, new PropertyPath(OpacityProperty));
 
-                var glowAnim = new Media.Animation.DoubleAnimation(0.0, 0.85, TimeSpan.FromSeconds(1.1))
-                {
-                    EasingFunction = ease
-                };
+                // Intense white-hot core halo + rainbow neon bloom at peak brightness.
+                var glowAnim = new Media.Animation.DoubleAnimation(0.0, 1.0, dur) { EasingFunction = ease };
                 Media.Animation.Storyboard.SetTarget(glowAnim, TitleGlow);
                 Media.Animation.Storyboard.SetTargetProperty(glowAnim, new PropertyPath(Media.Effects.DropShadowEffect.OpacityProperty));
+
+                var bloomAnim = new Media.Animation.DoubleAnimation(0.0, 0.95, dur) { EasingFunction = ease };
+                Media.Animation.Storyboard.SetTarget(bloomAnim, AppTitleBloom);
+                Media.Animation.Storyboard.SetTargetProperty(bloomAnim, new PropertyPath(OpacityProperty));
 
                 var sb = new Media.Animation.Storyboard
                 {
                     RepeatBehavior = Media.Animation.RepeatBehavior.Forever,
                     AutoReverse = true
                 };
-                Media.Animation.Timeline.SetDesiredFrameRate(sb, 15);
+                Media.Animation.Timeline.SetDesiredFrameRate(sb, 18);
                 sb.Children.Add(textAnim);
                 sb.Children.Add(glowAnim);
+                sb.Children.Add(bloomAnim);
                 _titlePulseStoryboard = sb;
             }
             _titlePulseStoryboard.Begin(this, true);
@@ -1299,6 +1445,7 @@ public partial class MainWindow : Window
             _titlePulseStoryboard?.Stop(this);
             AppTitleText.Opacity = 1.0;
             TitleGlow.Opacity = 0.0;
+            AppTitleBloom.Opacity = 0.0;
         }
     }
 
@@ -1336,12 +1483,81 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private void OnMiniModeClick(object sender, RoutedEventArgs e)
+    private ContextMenu? _sizeMenu;
+
+    private void EnsureSizeMenu()
     {
-        _settings.MiniMode = !_settings.MiniMode;
+        if (_sizeMenu != null) return;
+        var menu = new ContextMenu();
+        foreach (ViewMode m in Enum.GetValues<ViewMode>())
+        {
+            var item = new MenuItem { Header = m.ToString(), IsCheckable = true, Tag = m };
+            item.Click += (_, _) => SetViewMode(m);
+            menu.Items.Add(item);
+        }
+        _sizeMenu = menu;
+        UpdateSizeMenuChecks();
+    }
+
+    private void UpdateSizeMenuChecks()
+    {
+        if (_sizeMenu == null) return;
+        foreach (var obj in _sizeMenu.Items)
+        {
+            if (obj is MenuItem mi && mi.Tag is ViewMode m)
+                mi.IsChecked = m == _settings.ViewMode;
+        }
+    }
+
+    private void OnSizeModeClick(object sender, RoutedEventArgs e)
+    {
+        EnsureSizeMenu();
+        if (_sizeMenu == null) return;
+        UpdateSizeMenuChecks();
+        _sizeMenu.PlacementTarget = SizeModeButton;
+        _sizeMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        _sizeMenu.IsOpen = true;
+    }
+
+    private void SetViewMode(ViewMode mode)
+    {
+        if (_settings.ViewMode == mode) return;
+
+        // Capture current screen anchor before resizing so free-floating windows
+        // stay glued to whichever corner (e.g. bottom-left) the user placed them in.
+        double oldLeft = Left;
+        double oldTop = Top;
+        double oldRight = Left + ActualWidth;
+        double oldBottom = Top + ActualHeight;
+        var wa = SystemParameters.WorkArea;
+        bool anchorRight = (oldLeft + ActualWidth / 2.0) > (wa.Left + wa.Width / 2.0);
+        bool anchorBottom = (oldTop + ActualHeight / 2.0) > (wa.Top + wa.Height / 2.0);
+
+        _settings.ViewMode = mode;
         _settings.Save();
         ApplySettings();
-        RequestRelayout();
+
+        if (mode != ViewMode.Tiny)
+            RelayoutFrames();
+
+        // Re-anchor after WPF finishes measuring the new size.
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() =>
+        {
+            UpdateLayout();
+            if (_settings.DockCorner != DockCorner.None)
+            {
+                ApplyPosition();
+            }
+            else
+            {
+                Left = anchorRight ? oldRight - ActualWidth : oldLeft;
+                Top = anchorBottom ? oldBottom - ActualHeight : oldTop;
+                EnsureOnScreen();
+                _settings.WindowLeft = Left;
+                _settings.WindowTop = Top;
+                _settings.Save();
+            }
+        }));
     }
 
     private void OnNetworkFrameMouseDown(object sender, MouseButtonEventArgs e)
@@ -1387,8 +1603,6 @@ public partial class MainWindow : Window
             catch { }
         }
     }
-
-    private void OnSettingsIconClick(object sender, RoutedEventArgs e) => OpenSettings();
 
     private void OnMenuIconClick(object sender, RoutedEventArgs e)
     {
@@ -1581,7 +1795,7 @@ public partial class MainWindow : Window
         {
             Icon = _trayIconImage,
             Visible = true,
-            Text = "Pulse AIO"
+            Text = "Pulse"
         };
 
         var menu = new WinForms.ContextMenuStrip();
