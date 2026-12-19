@@ -176,7 +176,7 @@
                             Margin="8,0,6,0" Visibility="Collapsed">
                     <Border x:Name="TinyNetBox" Style="{StaticResource TinyBox}"
                             BorderBrush="#4DFFFFFF" Background="#18FFFFFF"
-                            PreviewMouseLeftButtonDown="OnNetworkFrameMouseDown">
+                            MouseLeftButtonDown="OnNetworkFrameMouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path x:Name="TinyDownArrow" Data="M 5,0 H 11 V 8 H 16 L 8,17 L 0,8 H 5 Z"
                                   Fill="#388E3C" Stretch="Uniform" Width="11" Height="12"
@@ -198,7 +198,7 @@
 
                     <Border x:Name="TinyCpuBox" Style="{StaticResource TinyBox}"
                             BorderBrush="#4DEF5350" Background="#18EF5350"
-                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                            MouseLeftButtonDown="OnSystemFrameMouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TinyCpuLabel" Text="CPU" Foreground="#EF5350" Opacity="0.85"
                                        FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
@@ -211,7 +211,7 @@
 
                     <Border x:Name="TinyRamBox" Style="{StaticResource TinyBox}"
                             BorderBrush="#4D42A5F5" Background="#1842A5F5"
-                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                            MouseLeftButtonDown="OnSystemFrameMouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TinyRamLabel" Text="RAM" Foreground="#42A5F5" Opacity="0.85"
                                        FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
@@ -224,7 +224,7 @@
 
                     <Border x:Name="TinyGpuBox" Style="{StaticResource TinyBox}"
                             BorderBrush="#4D66BB6A" Background="#1866BB6A"
-                            PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                            MouseLeftButtonDown="OnSystemFrameMouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TinyGpuLabel" Text="GPU" Foreground="#66BB6A" Opacity="0.85"
                                        FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
@@ -237,7 +237,7 @@
 
                     <Border x:Name="TinyDiskBox" Style="{StaticResource TinyBox}"
                             BorderBrush="#4DFFA726" Background="#18FFA726"
-                            PreviewMouseLeftButtonDown="OnDiskFrameMouseDown">
+                            MouseLeftButtonDown="OnDiskFrameMouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TinyDiskReadLabel" Text="R" Foreground="#388E3C"
                                        FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
@@ -257,7 +257,8 @@
                     </Border>
 
                     <Border x:Name="TinyWeatherBox" Style="{StaticResource TinyBox}"
-                            BorderBrush="#4DBA68C8" Background="#18BA68C8" Margin="0">
+                            BorderBrush="#4DBA68C8" Background="#18BA68C8" Margin="0"
+                            MouseLeftButtonDown="OnWeatherFrameMouseDown">
                         <TextBlock x:Name="TinyWeatherText" Text="—" Foreground="#CE93D8"
                                    FontFamily="Consolas, Segoe UI" FontWeight="SemiBold"
                                    TextAlignment="Right" VerticalAlignment="Center"/>
@@ -313,7 +314,7 @@
              speeds top-right, usage & graph below right. Double-click opens Speed Test. -->
         <Border x:Name="NetworkFrame" CornerRadius="6" BorderThickness="1"
                 BorderBrush="#4DFFFFFF" Padding="6,4"
-                PreviewMouseLeftButtonDown="OnNetworkFrameMouseDown">
+                MouseLeftButtonDown="OnNetworkFrameMouseDown">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -446,7 +447,7 @@
         <!-- CPU section (Red): double-click opens Task Manager -->
         <Border x:Name="CpuPanel" CornerRadius="6"
                 BorderThickness="1" BorderBrush="#4DEF5350" Padding="6,4"
-                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                MouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -511,7 +512,7 @@
         <!-- RAM section (Blue): double-click opens Task Manager -->
         <Border x:Name="RamPanel" CornerRadius="6"
                 BorderThickness="1" BorderBrush="#4D42A5F5" Padding="6,4"
-                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                MouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -570,7 +571,7 @@
         <!-- GPU section (Green): double-click opens Task Manager -->
         <Border x:Name="GpuPanel" CornerRadius="6"
                 BorderThickness="1" BorderBrush="#4D66BB6A" Padding="6,4"
-                PreviewMouseLeftButtonDown="OnSystemFrameMouseDown">
+                MouseLeftButtonDown="OnSystemFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -639,7 +640,7 @@
         <!-- Disk section (Orange): double-click opens This PC -->
         <Border x:Name="DiskPanel" CornerRadius="6"
                 BorderThickness="1" BorderBrush="#4DFFA726" Padding="6,4"
-                PreviewMouseLeftButtonDown="OnDiskFrameMouseDown">
+                MouseLeftButtonDown="OnDiskFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -725,9 +726,10 @@
             </Grid>
         </Border>
 
-        <!-- Weather section (Purple) -->
+        <!-- Weather section (Purple): double-click opens Google Weather -->
         <Border x:Name="WeatherPanel" CornerRadius="6" Visibility="Collapsed"
-                BorderThickness="1" BorderBrush="#4DBA68C8" Padding="6,4">
+                BorderThickness="1" BorderBrush="#4DBA68C8" Padding="6,4"
+                MouseLeftButtonDown="OnWeatherFrameMouseDown">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

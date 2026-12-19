@@ -687,8 +687,11 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyFrameSkin(byte fillAlpha)
     {
+        // Keep alpha >= 1 so Win32 layered hit-testing still catches clicks
+        // everywhere inside every box even when Opacity is slid down to 0%.
+        byte hitAlpha = fillAlpha == 0 ? (byte)1 : fillAlpha;
         var surface = new Media.SolidColorBrush(
-            Media.Color.FromArgb(fillAlpha, 0x23, 0x25, 0x32)); // --color-surface
+            Media.Color.FromArgb(hitAlpha, 0x23, 0x25, 0x32)); // --color-surface
         surface.Freeze();
 
         double radius = 8 * _settings.ScaleFactor; // --radius-md
@@ -1562,18 +1565,17 @@ public partial class MainWindow : Window
 
     private void OnNetworkFrameMouseDown(object sender, MouseButtonEventArgs e)
     {
+        // Swallow click on frame so DragMove() doesn't eat the second click of a double-click.
+        e.Handled = true;
         if (e.ClickCount == 2)
-        {
-            e.Handled = true;
             OpenSpeedTest();
-        }
     }
 
     private void OnSystemFrameMouseDown(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (e.ClickCount == 2)
         {
-            e.Handled = true;
             try
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
@@ -1588,9 +1590,9 @@ public partial class MainWindow : Window
 
     private void OnDiskFrameMouseDown(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
         if (e.ClickCount == 2)
         {
-            e.Handled = true;
             try
             {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
@@ -1602,6 +1604,31 @@ public partial class MainWindow : Window
             }
             catch { }
         }
+    }
+
+    private void OnWeatherFrameMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // Ignore clicks on the °F / °C unit radio buttons.
+        if (WeatherFahrenheitRadio.IsMouseOver || WeatherCelsiusRadio.IsMouseOver)
+            return;
+
+        e.Handled = true;
+        if (e.ClickCount != 2)
+            return;
+
+        try
+        {
+            string query = string.IsNullOrWhiteSpace(_weather.City)
+                ? "weather"
+                : $"weather {_weather.City}";
+            string url = $"https://www.google.com/search?q={Uri.EscapeDataString(query)}";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        catch { }
     }
 
     private void OnMenuIconClick(object sender, RoutedEventArgs e)
